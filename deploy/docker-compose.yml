@@ -1,0 +1,59 @@
+# Wichteljagd auf dem eigenen Server
+#
+#   docker compose up -d                  # App + automatische Updates
+#   docker compose --profile https up -d  # zusätzlich Caddy mit automatischem HTTPS
+#
+# Anleitung: deploy/README.md
+
+services:
+  wichteljagd:
+    image: ghcr.io/tomi-w80/karl.wichteljagd:latest
+    container_name: wichteljagd
+    restart: unless-stopped
+    ports:
+      # Standard: nur auf dem Server selbst erreichbar (Reverse-Proxy auf demselben Rechner).
+      # Läuft der Reverse-Proxy auf einem anderen Rechner im Netz, in der .env die Adresse
+      # des Servers eintragen, z. B. APP_BIND=192.168.0.13
+      # Port 8089, damit die Wichteljagd neben dem Lebenssimulator (8088) laufen kann.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8089}:8088"
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+
+  # Prüft regelmäßig, ob ein neues Image veröffentlicht wurde, und startet die App damit neu.
+  watchtower:
+    image: nickfedor/watchtower:latest
+    container_name: wichteljagd-watchtower
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_LABEL_ENABLE: "true"       # nur Container mit dem Label oben aktualisieren
+      WATCHTOWER_POLL_INTERVAL: "300"       # alle 5 Minuten nachsehen
+      WATCHTOWER_CLEANUP: "true"            # alte Images löschen
+      TZ: Europe/Berlin
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Nur falls das Image privat ist: nach `docker login ghcr.io` zusätzlich
+      # - /root/.docker/config.json:/config.json:ro
+
+  # Optional: HTTPS-Reverse-Proxy mit automatischem Let's-Encrypt-Zertifikat.
+  # Nur verwenden, wenn auf dem Server noch kein Reverse-Proxy (nginx, Traefik, …) auf Port 80/443 läuft.
+  caddy:
+    image: caddy:2-alpine
+    container_name: wichteljagd-caddy
+    profiles: ["https"]
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - wichteljagd
+
+volumes:
+  caddy_data:
+  caddy_config:

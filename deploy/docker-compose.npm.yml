@@ -1,0 +1,43 @@
+# Wichteljagd hinter Nginx Proxy Manager (NPM)
+#
+# Der Container kommt zusätzlich in das Docker-Netzwerk von NPM, damit NPM ihn über
+# seinen Namen erreicht: Forward Hostname "wichteljagd", Port 8088.
+# Den Netzwerknamen in eine .env daneben schreiben:  PROXY_NETWORK=<name>
+#
+#   Auf dem Server als docker-compose.yml speichern, dann: docker compose up -d
+#
+# Anleitung: deploy/README.md
+
+services:
+  wichteljagd:
+    image: ghcr.io/tomi-w80/karl.wichteljagd:latest
+    container_name: wichteljagd
+    restart: unless-stopped
+    ports:
+      # Nur für Tests direkt auf dem Server (curl); NPM nutzt das gemeinsame Netzwerk.
+      - '${APP_BIND:-127.0.0.1}:${APP_PORT:-8089}:8088'
+    networks:
+      - default
+      - proxy
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+
+  # Prüft alle 5 Minuten auf ein neues Image und startet die App damit neu.
+  watchtower:
+    image: nickfedor/watchtower:latest
+    container_name: wichteljagd-watchtower
+    restart: unless-stopped
+    environment:
+      WATCHTOWER_LABEL_ENABLE: 'true'
+      WATCHTOWER_POLL_INTERVAL: '300'
+      WATCHTOWER_CLEANUP: 'true'
+      TZ: Europe/Berlin
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Nur falls das Image privat ist: nach `docker login ghcr.io` zusätzlich
+      # - /root/.docker/config.json:/config.json:ro
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?PROXY_NETWORK in .env setzen (Netzwerk von Nginx Proxy Manager)}

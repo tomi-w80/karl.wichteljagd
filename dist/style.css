@@ -1,0 +1,978 @@
+/* Wichteljagd – Oberfläche. Das Spielfeld selbst wird auf der Leinwand (#leinwand) gezeichnet. */
+
+:root {
+  --nacht: #14204a;
+  --nacht-tief: #0b1230;
+  --rot: #d62e2e;
+  --rot-dunkel: #a51f22;
+  --gold: #ffd54a;
+  --gruen: #2e7d32;
+  --schnee: #f7fbff;
+  --text: #fffdf7;
+  --text-leise: #c9d4f2;
+  --umriss: #2a1b2d;
+  --schrift: 'Trebuchet MS', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--nacht-tief);
+  color: var(--text);
+  font-family: var(--schrift);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+#leinwand {
+  position: fixed;
+  inset: 0;
+  display: block;
+  touch-action: none;
+}
+
+body.im-spiel #leinwand {
+  cursor: none;
+}
+
+/* ---------------------------------------------------------------- Menütafel */
+
+.ui {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse at center, rgba(11, 18, 48, 0.15), rgba(11, 18, 48, 0.55));
+  z-index: 10;
+  touch-action: pan-y;
+}
+
+.ui.sichtbar {
+  display: flex;
+}
+
+.ui.hauptmenue {
+  background: linear-gradient(90deg, rgba(11, 18, 48, 0.7), rgba(11, 18, 48, 0.1) 70%);
+  justify-content: flex-start;
+}
+
+.tafel {
+  position: relative;
+  width: min(760px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 22px 26px 24px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, rgba(28, 40, 92, 0.93), rgba(16, 24, 62, 0.95));
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 0 0 5px rgba(214, 46, 46, 0.85),
+    0 18px 50px rgba(0, 0, 0, 0.5);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Schneekante oben auf der Tafel */
+.tafel::before {
+  content: '';
+  position: sticky;
+  display: block;
+  top: -22px;
+  margin: -22px -26px 12px;
+  height: 18px;
+  background:
+    radial-gradient(circle at 10px 0, var(--schnee) 12px, transparent 13px) 0 0 / 34px 18px repeat-x,
+    radial-gradient(circle at 26px 0, var(--schnee) 9px, transparent 10px) 0 0 / 46px 16px repeat-x;
+  z-index: 1;
+}
+
+.hauptmenue .tafel {
+  width: min(420px, 100%);
+  margin-left: clamp(0px, 5vw, 80px);
+  background: linear-gradient(180deg, rgba(28, 40, 92, 0.82), rgba(16, 24, 62, 0.88));
+}
+
+.pause .tafel,
+.ergebnis .tafel {
+  width: min(560px, 100%);
+}
+
+h1.titel {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(38px, 7vw, 56px);
+  line-height: 0.95;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #fff;
+  text-shadow:
+    0 3px 0 var(--rot-dunkel),
+    0 0 18px rgba(255, 213, 74, 0.45);
+  -webkit-text-stroke: 2px var(--umriss);
+  paint-order: stroke fill;
+}
+
+h1.titel span:last-child {
+  color: var(--gold);
+}
+
+.untertitel {
+  text-align: center;
+  margin: 6px 0 14px;
+  color: var(--text-leise);
+  font-size: 15px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 900;
+}
+
+h2.mitte,
+.mitte {
+  text-align: center;
+}
+
+h3 {
+  margin: 16px 0 8px;
+  font-size: 17px;
+  color: var(--gold);
+}
+
+.kopf {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.hinweis {
+  color: var(--text-leise);
+  margin: 6px 0 10px;
+  line-height: 1.4;
+}
+
+.klein {
+  font-size: 13px;
+}
+
+.gross {
+  font-size: 32px;
+}
+
+/* ---------------------------------------------------------------- Knöpfe */
+
+.knopf {
+  appearance: none;
+  border: 3px solid var(--umriss);
+  border-radius: 16px;
+  padding: 11px 18px;
+  font: 800 17px var(--schrift);
+  color: #2a1b2d;
+  background: linear-gradient(180deg, #ffffff, #dbe6fb);
+  box-shadow:
+    0 4px 0 var(--umriss),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.08);
+  cursor: pointer;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s,
+    filter 0.15s;
+  touch-action: manipulation;
+}
+
+.knopf:hover {
+  filter: brightness(1.06);
+}
+
+.knopf:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--umriss);
+}
+
+.knopf:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.knopf.haupt {
+  color: #fff;
+  background: linear-gradient(180deg, #ef4b4b, var(--rot-dunkel));
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+
+.knopf.gross {
+  font-size: 21px;
+  padding: 14px 22px;
+}
+
+.knopf.klein {
+  font-size: 14px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 var(--umriss);
+}
+
+.knopf.gefahr {
+  background: linear-gradient(180deg, #ffd6d6, #ffb0b0);
+}
+
+.knopf[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.menue {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.fuss {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  color: var(--text-leise);
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- Auswahl */
+
+.orte {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.ort {
+  appearance: none;
+  padding: 0;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0d1636;
+  color: var(--text);
+  font: 700 13px var(--schrift);
+  cursor: pointer;
+  text-align: left;
+}
+
+.ort img,
+.ort .zufallsbild {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+}
+
+.ort .zufallsbild {
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+  background: linear-gradient(135deg, #2a3b80, #5a2a6e);
+}
+
+.ort span {
+  display: block;
+  padding: 6px 8px 8px;
+}
+
+.ort.gewaehlt {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(255, 213, 74, 0.45);
+}
+
+.segmente {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.knopf.segment {
+  flex: 1 1 auto;
+  font-size: 15px;
+  padding: 8px 12px;
+}
+
+.knopf.segment.gewaehlt {
+  color: #fff;
+  background: linear-gradient(180deg, #3d8f45, var(--gruen));
+}
+
+.namen {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.namen label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--text-leise);
+}
+
+input,
+select {
+  font: 700 16px var(--schrift);
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 3px solid var(--umriss);
+  background: #fff;
+  color: #2a1b2d;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ---------------------------------------------------------------- Karten, Missionen */
+
+.karten {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.karte,
+.mission {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 14px;
+  border-radius: 16px;
+  border: 3px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font: 15px var(--schrift);
+  cursor: pointer;
+}
+
+.karte:hover,
+.mission:hover:not([disabled]) {
+  border-color: var(--gold);
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.karte .symbol {
+  font-size: 30px;
+}
+
+.karte b {
+  font-size: 18px;
+}
+
+.karte small,
+.mission small {
+  color: var(--text-leise);
+  line-height: 1.35;
+}
+
+.missionen {
+  display: grid;
+  gap: 10px;
+}
+
+.mission {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.mission > div {
+  flex: 1;
+}
+
+.mission b {
+  display: block;
+  font-size: 16px;
+}
+
+.mission ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.mission .nr {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--rot);
+  border: 3px solid var(--umriss);
+  font-weight: 900;
+}
+
+.mission.erledigt .nr {
+  background: var(--gruen);
+}
+
+.mission.gesperrt {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sterne {
+  color: var(--gold);
+  font-size: 22px;
+  letter-spacing: 2px;
+  white-space: nowrap;
+}
+
+.gross .sterne {
+  font-size: 48px;
+}
+
+.missionsziele {
+  margin: 10px auto;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.missionsziele ul {
+  margin: 6px 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.missionsziele li.ok {
+  color: #a5ff9e;
+}
+
+.missionsziele li.nein {
+  color: #ff9e9e;
+}
+
+/* ---------------------------------------------------------------- Bestenliste, Erfolge */
+
+table.liste {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 15px;
+}
+
+table.liste th,
+table.liste td {
+  padding: 7px 8px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+table.liste th {
+  color: var(--gold);
+  font-size: 13px;
+}
+
+.zahl {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+
+.leer {
+  text-align: center;
+  padding: 26px 0;
+  color: var(--text-leise);
+}
+
+.erfolge {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.erfolg {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+}
+
+.erfolg.da {
+  border-color: var(--gold);
+  background: rgba(255, 213, 74, 0.12);
+}
+
+.erfolg .pokal {
+  font-size: 28px;
+}
+
+.erfolg:not(.da) .pokal {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.erfolg > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.erfolg small {
+  color: var(--text-leise);
+}
+
+.erfolg .datum {
+  color: var(--gold);
+}
+
+.balken {
+  height: 8px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.balken i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), #ff9e3d);
+}
+
+/* ---------------------------------------------------------------- Einstellungen, Text */
+
+.einstellungen {
+  display: grid;
+  gap: 8px;
+}
+
+.zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.zeile input[type='range'] {
+  width: min(240px, 45vw);
+  accent-color: var(--rot);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.zeile input[type='checkbox'] {
+  width: 26px;
+  height: 26px;
+  accent-color: var(--gruen);
+}
+
+.zeile input:not([type]) {
+  width: min(220px, 45vw);
+}
+
+.text {
+  line-height: 1.5;
+}
+
+.text ul,
+.text ol {
+  padding-left: 20px;
+}
+
+.zwei {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+table.figuren {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.figuren td {
+  padding: 5px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  vertical-align: middle;
+}
+
+table.figuren img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  display: block;
+}
+
+table.figuren small {
+  display: block;
+  color: var(--text-leise);
+}
+
+table.figuren .plus {
+  color: #a5ff9e;
+  font-size: 18px;
+}
+
+table.figuren .minus {
+  color: #ff8a80;
+  font-size: 18px;
+}
+
+code {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+
+/* ---------------------------------------------------------------- Ergebnis */
+
+.werte {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.werte div {
+  text-align: center;
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.werte b {
+  display: block;
+  font-size: 26px;
+}
+
+.werte small {
+  color: var(--text-leise);
+}
+
+.lob {
+  text-align: center;
+  color: #a5ff9e;
+}
+
+.neue-erfolge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin: 8px 0;
+}
+
+.neue-erfolge span {
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: rgba(255, 213, 74, 0.18);
+  border: 2px solid var(--gold);
+  font-weight: 700;
+}
+
+.eintrag {
+  margin: 10px 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 213, 74, 0.12);
+  border: 2px solid var(--gold);
+  text-align: center;
+}
+
+.eintrag p {
+  margin: 0 0 10px;
+}
+
+.namenszeile {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.namenszeile input {
+  flex: 1;
+  max-width: 260px;
+}
+
+.duell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 16px 0;
+  font-size: 30px;
+}
+
+.duell div {
+  text-align: center;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  min-width: 140px;
+}
+
+.duell div small {
+  display: block;
+  font-size: 15px;
+  color: var(--text-leise);
+}
+
+.duell div b {
+  font-size: 36px;
+}
+
+.duell .sieger {
+  border: 3px solid var(--gold);
+  background: rgba(255, 213, 74, 0.15);
+}
+
+/* ---------------------------------------------------------------- Knöpfe im Spiel */
+
+.spielknopf {
+  position: fixed;
+  display: none;
+  z-index: 5;
+  border: 3px solid var(--umriss);
+  color: var(--umriss);
+  background: rgba(255, 255, 255, 0.88);
+  font: 900 18px var(--schrift);
+  box-shadow: 0 3px 0 var(--umriss);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+body.im-spiel #knopfPause {
+  display: block;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+
+body.im-spiel.touch #knopfLaden {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  font-size: 13px;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c9d8f0);
+}
+
+body.im-spiel.touch.links #knopfLaden {
+  right: auto;
+  left: max(14px, env(safe-area-inset-left));
+}
+
+#knopfLaden span {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 3px solid var(--umriss);
+  background: #fff;
+  margin-bottom: 2px;
+}
+
+#knopfLaden:active {
+  transform: scale(0.94);
+}
+
+/* ---------------------------------------------------------------- Meldungen */
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translate(-50%, 30px);
+  opacity: 0;
+  pointer-events: none;
+  padding: 10px 18px;
+  border-radius: 20px;
+  background: rgba(20, 24, 60, 0.92);
+  border: 2px solid #fff;
+  font-weight: 700;
+  z-index: 30;
+  transition:
+    opacity 0.25s,
+    transform 0.25s;
+}
+
+#toast.sichtbar {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.erfolg-toast {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translate(-50%, -120px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px 10px 12px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #3a2a00, #5a4100);
+  border: 3px solid var(--gold);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  z-index: 30;
+  pointer-events: none;
+  transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.erfolg-toast.sichtbar {
+  transform: translate(-50%, 0);
+}
+
+.erfolg-toast .pokal {
+  font-size: 30px;
+}
+
+.erfolg-toast small {
+  display: block;
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.erfolg-toast b {
+  font-size: 17px;
+}
+
+/* ---------------------------------------------------------------- Hochformat-Hinweis */
+
+#drehen {
+  display: none;
+}
+
+@media (orientation: portrait) and (max-width: 700px) {
+  body.im-spiel #drehen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    background: rgba(11, 18, 48, 0.9);
+    font-size: 54px;
+    text-align: center;
+  }
+
+  #drehen p {
+    font-size: 18px;
+    margin: 10px 24px 0;
+  }
+}
+
+@media (max-width: 560px), (max-height: 460px) {
+  .tafel {
+    padding: 16px 16px 18px;
+    border-radius: 20px;
+  }
+
+  .tafel::before {
+    top: -16px;
+    margin: -16px -16px 10px;
+  }
+
+  .knopf {
+    font-size: 16px;
+    padding: 9px 14px;
+  }
+
+  .knopf.gross {
+    font-size: 19px;
+    padding: 11px 18px;
+  }
+
+  .zwei,
+  .namen {
+    grid-template-columns: 1fr;
+  }
+
+  .orte {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  }
+}
+
+@media (max-height: 460px) {
+  .hauptmenue .menue {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+
+  .hauptmenue .menue .knopf {
+    margin: 0;
+  }
+
+  .hauptmenue .menue .knopf:not(.haupt) {
+    font-size: 14px;
+    padding: 9px 6px;
+    white-space: nowrap;
+  }
+
+  .hauptmenue .menue .haupt {
+    grid-column: 1 / -1;
+  }
+
+  .hauptmenue .tafel {
+    width: min(640px, 100%);
+  }
+
+  h1.titel {
+    font-size: 34px;
+    margin-top: 0;
+  }
+
+  .untertitel {
+    margin: 2px 0 10px;
+    font-size: 14px;
+  }
+
+  .fuss {
+    margin-top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erfolg-toast,
+  #toast {
+    transition: none;
+  }
+}

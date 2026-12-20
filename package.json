@@ -1,0 +1,15 @@
+{
+  "name": "wichteljagd",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Wichteljagd – weihnachtliches Schneeball-Geschicklichkeitsspiel als PWA. Das Spiel selbst braucht keine Pakete; diese Datei dient nur Tests und Formatierung.",
+  "scripts": {
+    "test": "for t in tests/*.cjs; do node \"$t\" || exit 1; done",
+    "format": "prettier --write \"dist/**/*.{js,css}\" \"tests/**/*.cjs\"",
+    "format:check": "prettier --check \"dist/**/*.{js,css}\" \"tests/**/*.cjs\""
+  },
+  "devDependencies": {
+    "prettier": "^3.6.0"
+  }
+}
