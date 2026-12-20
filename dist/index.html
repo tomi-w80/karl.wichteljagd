@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#14204a" />
+    <meta name="description" content="Wichteljagd – die große Schneeballjagd im Weihnachtsland. Familienfreundliches Geschicklichkeitsspiel für Handy und PC." />
+    <meta name="application-name" content="Wichteljagd" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Wichteljagd" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <title>Wichteljagd</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <canvas id="leinwand" aria-label="Spielfeld"></canvas>
+    <div id="ui" class="ui"></div>
+    <button id="knopfPause" class="spielknopf" aria-label="Pause">❚❚</button>
+    <button id="knopfLaden" class="spielknopf" aria-label="Nachladen"><span></span>Laden</button>
+    <div id="drehen"><div>📱↻<p>Bitte dreh dein Gerät ins Querformat.</p></div></div>
+    <div id="toast" role="status"></div>
+    <div id="erfolgToast" class="erfolg-toast" role="status" aria-live="polite"></div>
+    <noscript>Wichteljagd braucht JavaScript.</noscript>
+
+    <!--
+      Die Reihenfolge ist wichtig: spätere Dateien verwenden Funktionen früherer Dateien.
+      Aufbau und Regeln: ARCHITEKTUR.md. Neue Dateien auch in sw.js (APP_FILES) eintragen.
+    -->
+    <script src="js/01-grunddaten.js"></script>
+    <script src="js/02-speicher.js"></script>
+    <script src="js/03-audio.js"></script>
+    <script src="js/04-zeichnen.js"></script>
+    <script src="js/05-figuren-grafik.js"></script>
+    <script src="js/06-szenen.js"></script>
+    <script src="js/07-figuren.js"></script>
+    <script src="js/08-spiel.js"></script>
+    <script src="js/09-modi-und-missionen.js"></script>
+    <script src="js/10-erfolge.js"></script>
+    <script src="js/11-menue.js"></script>
+    <script src="js/12-installation.js"></script>
+    <script src="js/13-start.js"></script>
+    <script>
+      spielStarten();
+    </script>
+  </body>
+</html>
