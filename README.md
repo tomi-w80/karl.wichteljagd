@@ -39,10 +39,10 @@ Die App wird als Docker-Image `ghcr.io/tomi-w80/karl.wichteljagd` gebaut (GitHub
 
 ```sh
 docker build -t wichteljagd .
-docker run --rm -p 8089:8088 wichteljagd
+docker run --rm -p 8090:8088 wichteljagd
 ```
 
-Danach http://localhost:8089 öffnen. Einrichtung mit HTTPS: [`deploy/README.md`](deploy/README.md).
+Danach http://localhost:8090 öffnen. Einrichtung mit HTTPS: [`deploy/README.md`](deploy/README.md).
 
 ## Impressum
 
