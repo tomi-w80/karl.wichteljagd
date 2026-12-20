@@ -14,7 +14,7 @@ set +a
 # Quelle der Compose-Datei; für die Nginx-Proxy-Manager-Variante in der .env setzen:
 # COMPOSE_URL=https://raw.githubusercontent.com/tomi-w80/karl.wichteljagd/main/deploy/docker-compose.npm.yml
 REPO_URL="${COMPOSE_URL:-https://raw.githubusercontent.com/tomi-w80/karl.wichteljagd/main/deploy/docker-compose.yml}"
-HEALTH_URL="http://${APP_BIND:-127.0.0.1}:${APP_PORT:-8089}/healthz"
+HEALTH_URL="http://${APP_BIND:-192.168.0.13}:${APP_PORT:-8090}/healthz"
 
 echo "▶ Compose-Datei prüfen …"
 if curl -fsSL -o docker-compose.yml.neu "$REPO_URL"; then

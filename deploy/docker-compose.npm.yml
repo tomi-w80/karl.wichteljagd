@@ -15,7 +15,7 @@ services:
     restart: unless-stopped
     ports:
       # Nur für Tests direkt auf dem Server (curl); NPM nutzt das gemeinsame Netzwerk.
-      - '${APP_BIND:-127.0.0.1}:${APP_PORT:-8089}:8088'
+      - '${APP_BIND:-127.0.0.1}:${APP_PORT:-8090}:8088'
     networks:
       - default
       - proxy

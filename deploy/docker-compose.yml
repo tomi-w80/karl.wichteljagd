@@ -11,11 +11,10 @@ services:
     container_name: wichteljagd
     restart: unless-stopped
     ports:
-      # Standard: nur auf dem Server selbst erreichbar (Reverse-Proxy auf demselben Rechner).
-      # Läuft der Reverse-Proxy auf einem anderen Rechner im Netz, in der .env die Adresse
-      # des Servers eintragen, z. B. APP_BIND=192.168.0.13
-      # Port 8089, damit die Wichteljagd neben dem Lebenssimulator (8088) laufen kann.
-      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8089}:8088"
+      # Standard: erreichbar unter 192.168.0.13:8090 – dorthin leitet der nginx für
+      # wichteljagd.karl-warnecke.de weiter (Port 8090, damit der Lebenssimulator 8088 behält).
+      # Abweichend in einer .env daneben, z. B. APP_BIND=127.0.0.1 oder APP_PORT=8091
+      - "${APP_BIND:-192.168.0.13}:${APP_PORT:-8090}:8088"
     labels:
       - com.centurylinklabs.watchtower.enable=true
 
@@ -46,7 +45,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      DOMAIN: ${DOMAIN:-}
+      DOMAIN: ${DOMAIN:-wichteljagd.karl-warnecke.de}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

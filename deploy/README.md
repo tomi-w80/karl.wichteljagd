@@ -1,7 +1,6 @@
 # Wichteljagd auf dem eigenen Server (Docker)
 
-Ziel: Die App läuft unter einer eigenen Adresse mit HTTPS (im Folgenden `wichteljagd.example.de` –
-durch die echte Domain ersetzen) und aktualisiert sich selbst.
+Ziel: Die App läuft unter **https://wichteljagd.karl-warnecke.de** und aktualisiert sich selbst.
 
 ```
 Änderung auf main ──► GitHub Actions: Tests + Image bauen ──► ghcr.io/tomi-w80/karl.wichteljagd:latest
@@ -11,96 +10,100 @@ Server: Watchtower prüft alle 5 Minuten ◄────────────
 Handy:  nächster Start der App mit Internet lädt die neue Version
 ```
 
-Die Wichteljagd verwendet eigene Containernamen (`wichteljagd`, `wichteljagd-watchtower`) und standardmäßig
-Port **8089**, damit sie neben dem Lebenssimulator (8088) auf demselben Server laufen kann.
+Aufbau:
+
+```
+Internet ──► nginx (HTTPS, wichteljagd.karl-warnecke.de) ──► 192.168.0.13:8090 ──► Container wichteljagd (8088)
+```
+
+Die Compose-Datei ist darauf voreingestellt: Der Container lauscht auf **192.168.0.13:8090**, eine `.env` ist
+nicht nötig. Containernamen (`wichteljagd`, `wichteljagd-watchtower`) und Port unterscheiden sich vom
+Lebenssimulator (8088), beide laufen nebeneinander.
 
 ## Einmalige Einrichtung
 
 ### 1. DNS
 Beim Domain-Anbieter einen **A-Record** (und ggf. AAAA für IPv6) anlegen:
-`wichteljagd.example.de` → IP-Adresse des Servers.
+`wichteljagd.karl-warnecke.de` → öffentliche IP-Adresse, die auf den nginx weiterleitet.
 
-### 2. Docker
+### 2. Image freigeben
+Das Image `ghcr.io/tomi-w80/karl.wichteljagd` ist nach dem ersten Bau privat. In GitHub unter
+*Packages → karl.wichteljagd → Package settings → Change visibility* auf **Public** stellen.
+(Alternativ auf dem Server `docker login ghcr.io` ausführen und in der Compose-Datei die Zeile mit
+`config.json` bei Watchtower einkommentieren.)
+
+### 3. Container auf 192.168.0.13 starten
 Docker Engine mit Compose-Plugin muss installiert sein (`docker compose version` funktioniert).
-
-### 3. Dateien auf den Server
-Das Image `ghcr.io/tomi-w80/karl.wichteljagd` ist nach dem ersten Bau zunächst privat. Entweder in GitHub unter
-*Packages → karl.wichteljagd → Package settings* auf **Public** stellen, oder auf dem Server `docker login ghcr.io`
-ausführen und in der Compose-Datei die Zeile mit `config.json` bei Watchtower einkommentieren.
 
 ```sh
 mkdir -p /root/docker/wichteljagd && cd /root/docker/wichteljagd
-# Variante A, C und D:
 curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/tomi-w80/karl.wichteljagd/main/deploy/docker-compose.yml
-curl -fsSLO https://raw.githubusercontent.com/tomi-w80/karl.wichteljagd/main/deploy/Caddyfile
-# Variante B (Nginx Proxy Manager):
-curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/tomi-w80/karl.wichteljagd/main/deploy/docker-compose.npm.yml
-```
-
-### 4. Starten
-
-**Variante A – auf dem Server läuft noch nichts auf Port 80/443:**
-Caddy übernimmt HTTPS inklusive Let's-Encrypt-Zertifikat automatisch.
-
-```sh
-cd /root/docker/wichteljagd
-echo "DOMAIN=wichteljagd.example.de" > .env
-docker compose --profile https up -d
-```
-
-**Variante B – Nginx Proxy Manager (läuft selbst in Docker):**
-
-Nginx Proxy Manager erreicht `127.0.0.1` des Servers nicht – dort ist er selbst gemeint. Deshalb kommt die
-Wichteljagd mit in das Docker-Netzwerk von Nginx Proxy Manager. Netzwerknamen herausfinden:
-
-```sh
-docker ps --format '{{.Names}}\t{{.Image}}\t{{.Networks}}' | grep -i proxy
-```
-
-Den Namen aus der letzten Spalte (z. B. `npm_default`) eintragen und starten:
-
-```sh
-cd /root/docker/wichteljagd
-echo "PROXY_NETWORK=npm_default" > .env
+curl -fsSLO https://raw.githubusercontent.com/tomi-w80/karl.wichteljagd/main/deploy/update.sh && chmod +x update.sh
 docker compose up -d
 ```
 
-In Nginx Proxy Manager unter *Hosts → Proxy Hosts → Add Proxy Host*:
-
-- **Details:** Domain `wichteljagd.example.de`, Scheme `http`, Forward Hostname `wichteljagd`,
-  Forward Port `8088` (im Docker-Netz gilt der interne Port), „Block Common Exploits“ an
-- **SSL:** „Request a new SSL Certificate“, „Force SSL“ und „HTTP/2 Support“ an
-
-**Variante C – Reverse-Proxy auf einem anderen Rechner im Netz (z. B. 192.168.0.1 → 192.168.0.13:8089):**
-
-```sh
-cd /root/docker/wichteljagd
-echo "APP_BIND=192.168.0.13" > .env
-docker compose up -d
-```
-
-Im Reverse-Proxy `wichteljagd.example.de` mit HTTPS auf `http://192.168.0.13:8089` weiterleiten.
-Der Docker-Server sollte eine feste IP-Adresse haben (sonst `APP_BIND=0.0.0.0`).
-
-**Variante D – anderer Reverse-Proxy direkt auf dem Docker-Server (nginx, Caddy, Traefik ohne Docker):**
-
-```sh
-cd /root/docker/wichteljagd
-docker compose up -d
-```
-
-Im Proxy `wichteljagd.example.de` mit HTTPS auf `http://127.0.0.1:8089` weiterleiten.
-(Anderer Port: z. B. `APP_PORT=8090` in eine `.env` neben der Compose-Datei.)
-
-HTTPS ist Pflicht – ohne HTTPS lässt sich die App nicht installieren und der Offline-Modus funktioniert nicht.
-
-### 5. Prüfen
+Prüfen:
 
 ```sh
 docker ps --filter name=wichteljagd       # wichteljagd sollte "healthy" sein
-curl -s http://127.0.0.1:8089/healthz     # ok
-docker logs wichteljagd-watchtower
+curl -s http://192.168.0.13:8090/healthz  # ok
 ```
+
+Der Server braucht dafür die feste Adresse 192.168.0.13 – sonst startet der Container nicht
+(dann `APP_BIND=0.0.0.0` in eine `.env` schreiben: lauscht auf allen Adressen des Servers).
+
+### 4. nginx einrichten
+Auf dem Rechner mit dem nginx eine Seite anlegen, z. B. `/etc/nginx/sites-available/wichteljagd.karl-warnecke.de`:
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name wichteljagd.karl-warnecke.de;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;   # nginx älter als 1.25: stattdessen "listen 443 ssl http2;" und diese Zeile weglassen
+    server_name wichteljagd.karl-warnecke.de;
+
+    ssl_certificate     /etc/letsencrypt/live/wichteljagd.karl-warnecke.de/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/wichteljagd.karl-warnecke.de/privkey.pem;
+
+    location / {
+        proxy_pass http://192.168.0.13:8090;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Aktivieren, Zertifikat holen und neu laden (bei Certbot):
+
+```sh
+ln -s /etc/nginx/sites-available/wichteljagd.karl-warnecke.de /etc/nginx/sites-enabled/
+certbot certonly --nginx -d wichteljagd.karl-warnecke.de
+nginx -t && systemctl reload nginx
+```
+
+Ist noch kein Zertifikat vorhanden, schlägt `nginx -t` mit dem 443er-Block fehl. Dann zuerst nur den
+Port-80-Block aktivieren, `certbot` ausführen und danach den 443er-Block ergänzen.
+Wird der nginx über eine Oberfläche verwaltet (z. B. Nginx Proxy Manager auf einem anderen Rechner): Domain
+`wichteljagd.karl-warnecke.de`, Scheme `http`, Ziel `192.168.0.13`, Port `8090`, SSL-Zertifikat anfordern.
+
+HTTPS ist Pflicht – ohne HTTPS lässt sich die App nicht installieren und der Offline-Modus funktioniert nicht.
+
+### Andere Varianten
+
+- **Caddy statt nginx direkt auf dem Docker-Server:** zusätzlich die `Caddyfile` holen und
+  `docker compose --profile https up -d`. Caddy belegt Port 80/443 und nutzt `wichteljagd.karl-warnecke.de`.
+  Ggf. `APP_BIND=127.0.0.1` in die `.env` setzen.
+- **Nginx Proxy Manager in Docker auf demselben Server:** `docker-compose.npm.yml` als `docker-compose.yml`
+  verwenden, `PROXY_NETWORK=<Netzwerk von NPM>` in die `.env`, in NPM als Ziel `wichteljagd` Port `8088`.
 
 ## Updates
 
