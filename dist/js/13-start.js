@@ -7,7 +7,7 @@ function spielStarten() {
   spiel.ctx = c.getContext('2d');
   spiel.touch = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   groesseAnpassen();
-  ladeSzene(wahl(SCHAUPLAETZE, Math.random).id);
+  ladeSzene(zufallsSzene('zufall-' + saisonHeute()));
   eingabeEinrichten();
   menueEinrichten();
   zeigeHauptmenue();

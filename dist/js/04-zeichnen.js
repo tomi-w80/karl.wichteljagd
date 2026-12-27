@@ -11,6 +11,18 @@ const UMRISS = '#2a1b2d';
 const SCHNEE = '#f7fbff';
 const SCHNEE_SCHATTEN = '#c9d8f0';
 
+// Zeichenstil der aktuellen Szene: außerhalb des Winters entfallen Schnee, Kränze und Lichterketten.
+const STIL = { saison: 'winter', schnee: true };
+function stilSetzen(saison) {
+  STIL.saison = saison;
+  STIL.schnee = saison === 'winter';
+}
+// Schneefläche füllen (oder den Pfad verwerfen, wenn kein Schnee liegt)
+function schneeFuell(ctx, lw) {
+  if (STIL.schnee) fuell(ctx, SCHNEE, lw);
+  else ctx.beginPath();
+}
+
 const hash = (n) => {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -73,6 +85,7 @@ function rgrad(ctx, x, y, r0, r1, stops) {
 
 // Welliger Schneestreifen auf einer waagerechten Kante (x0..x1 bei y) mit kleinen Tropfen nach unten.
 function schneeKante(ctx, x0, x1, y, dicke, seed = 1, lw = 1.8) {
+  if (!STIL.schnee) return;
   const n = Math.max(2, Math.round((x1 - x0) / 16));
   const s = (x1 - x0) / n;
   ctx.beginPath();
@@ -96,6 +109,7 @@ function schneeKante(ctx, x0, x1, y, dicke, seed = 1, lw = 1.8) {
 
 // Schneedecke auf einem Satteldach (linke Traufe, First, rechte Traufe)
 function dachSchnee(ctx, lx, ly, ax, ay, rx, ry, dicke, seed = 1) {
+  if (!STIL.schnee) return;
   ctx.beginPath();
   ctx.moveTo(lx - 4, ly + 3);
   ctx.quadraticCurveTo((lx + ax) / 2 - 4, (ly + ay) / 2 - dicke * 0.9, ax, ay - dicke * 0.6);
@@ -123,14 +137,16 @@ function dachSchnee(ctx, lx, ly, ax, ay, rx, ry, dicke, seed = 1) {
   ctx.fill();
 }
 
-function schneeHuegel(ctx, x, y, b, h, seed = 1) {
+// Hügel (Schnee; mit farben = [oben, unten] auch Sand, Erde …)
+function schneeHuegel(ctx, x, y, b, h, seed = 1, farben = null) {
+  if (!farben && !STIL.schnee) return;
   ctx.beginPath();
   ctx.moveTo(x - b / 2, y);
   ctx.bezierCurveTo(x - b * 0.4, y - h * (0.9 + hash(seed) * 0.2), x + b * 0.3, y - h * 1.1, x + b / 2, y);
   ctx.closePath();
   ctx.fillStyle = vgrad(ctx, y - h, y, [
-    [0, SCHNEE],
-    [1, SCHNEE_SCHATTEN],
+    [0, farben ? farben[0] : SCHNEE],
+    [1, farben ? farben[1] : SCHNEE_SCHATTEN],
   ]);
   ctx.fill();
   strich(ctx, 1.6);
@@ -161,6 +177,7 @@ function fensterLicht(ctx, x, y, w, h, o = {}) {
 }
 
 function kranz(ctx, x, y, r) {
+  if (!STIL.schnee) return;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.arc(x, y, r * 0.5, 0, Math.PI * 2, true);
@@ -191,6 +208,7 @@ function lichterkette(x0, x1, y, durchhang = 6, abstand = 14, seed = 0) {
   return punkte;
 }
 function zeichneLichterkette(ctx, punkte) {
+  if (!STIL.schnee && !punkte.immer) return;
   ctx.beginPath();
   punkte.forEach(([x, y], i) => (i ? ctx.lineTo(x, y - 2) : ctx.moveTo(x, y - 2)));
   ctx.strokeStyle = '#2b2b2b';
@@ -293,18 +311,100 @@ function zeichneEffekt(ctx, e, t, zx, zy) {
   }
 }
 
+// ---------------------------------------------------------------- Wurfgeschosse der Jahreszeiten
+
+const FARBBALL_FARBEN = ['#ff6fa8', '#ffd54f', '#5ec8ff', '#8ee06a', '#c59bff'];
+const LAUB_FARBEN = ['#e0782a', '#c94a2a', '#f2b33d', '#a8622b'];
+
+// Ein Wurfgeschoss (Schneeball, Farbball, Blütenball, Wasserbombe, Laubball) mit Mittelpunkt x, y.
+// i wählt bei bunten Geschossen die Farbe, leer zeichnet einen leeren Platz (Munitionsanzeige).
+function geschoss(ctx, x, y, r, saison = 'winter', i = 0, leer = false) {
+  if (leer) {
+    kreis(ctx, x, y, r);
+    ctx.fillStyle = 'rgba(30,40,80,0.35)';
+    ctx.fill();
+    strich(ctx, 1.6);
+    return;
+  }
+  const kugel = (innen, aussen) => {
+    kreis(ctx, x, y, r);
+    ctx.fillStyle = rgrad(ctx, x - r * 0.3, y - r * 0.3, r * 0.1, r, [
+      [0, innen],
+      [1, aussen],
+    ]);
+    ctx.fill();
+    strich(ctx, Math.max(1, r * 0.13));
+  };
+  switch (saison) {
+    case 'ostern': {
+      const f = FARBBALL_FARBEN[i % FARBBALL_FARBEN.length];
+      kugel('#ffffff', f);
+      kreis(ctx, x + r * 0.25, y + r * 0.2, r * 0.32);
+      ctx.fillStyle = FARBBALL_FARBEN[(i + 2) % FARBBALL_FARBEN.length];
+      ctx.fill();
+      break;
+    }
+    case 'fruehling':
+      kugel('#fff4fa', '#f48fb1');
+      ctx.fillStyle = '#ffffff';
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 + i;
+        ell(ctx, x + Math.cos(a) * r * 0.45, y + Math.sin(a) * r * 0.45, r * 0.26, r * 0.18);
+        ctx.fill();
+      }
+      kreis(ctx, x, y, r * 0.2);
+      ctx.fillStyle = '#ffd54f';
+      ctx.fill();
+      break;
+    case 'sommer':
+      ctx.beginPath();
+      ctx.moveTo(x, y - r);
+      ctx.bezierCurveTo(x + r * 1.15, y - r, x + r * 1.05, y + r * 0.95, x, y + r);
+      ctx.bezierCurveTo(x - r * 1.05, y + r * 0.95, x - r * 1.15, y - r, x, y - r);
+      ctx.fillStyle = rgrad(ctx, x - r * 0.3, y - r * 0.3, r * 0.1, r * 1.1, [
+        [0, '#e3f6ff'],
+        [1, i % 2 ? '#ff7aa8' : '#3aa7ff'],
+      ]);
+      ctx.fill();
+      strich(ctx, Math.max(1, r * 0.13));
+      poly(ctx, [x - r * 0.22, y - r * 1.25, x + r * 0.22, y - r * 1.25, x, y - r * 0.95]);
+      ctx.fillStyle = i % 2 ? '#ff7aa8' : '#3aa7ff';
+      ctx.fill();
+      break;
+    case 'herbst':
+      kugel('#f7c56b', '#b5561f');
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + i * 0.7;
+        ctx.save();
+        ctx.translate(x + Math.cos(a) * r * 0.42, y + Math.sin(a) * r * 0.42);
+        ctx.rotate(a);
+        ell(ctx, 0, 0, r * 0.38, r * 0.17);
+        ctx.fillStyle = LAUB_FARBEN[(k + i) % LAUB_FARBEN.length];
+        ctx.fill();
+        ctx.restore();
+      }
+      break;
+    default:
+      kugel('#ffffff', '#c9d8f0');
+  }
+}
+
 // ---------------------------------------------------------------- Requisiten
 
 // Requisit als in Blender gerendertes Bild zeichnen (sx, sy: Streckung gegenüber dem Blender-Modell).
 // Gibt false zurück, wenn die Bilder fehlen oder ausgeschaltet sind; dann zeichnet das Requisit sich selbst.
 function requisitBild(ctx, name, sx = 1, sy = sx) {
-  if (typeof spritesAktiv !== 'function' || !spritesAktiv()) return false;
-  const d = SPRITE_DATEN.bilder[name + '_stehen_0'];
-  if (!d) return false;
-  const px = SPRITE_DATEN.px;
+  if (typeof SPRITE_DATEN === 'undefined' || typeof spriteNutzbar !== 'function') return false;
+  // Außerhalb des Winters gibt es die Requisiten ohne Schnee (Name + "g"); Requisiten ohne Schnee gibt es nur so
+  const basis = SPRITE_DATEN.bilder[name + '_stehen_0'];
+  const ohne = SPRITE_DATEN.bilder[name + 'g_stehen_0'];
+  const d = STIL.schnee
+    ? basis
+    : ohne || (basis && SPRITE_DATEN.atlanten[basis[0]].gruppe !== 'winter' ? basis : null);
+  if (!spriteNutzbar(d)) return false;
   ctx.save();
   ctx.scale(sx, sy);
-  ctx.drawImage(sprites.bilder[d[0]], d[1], d[2], d[3], d[4], -d[5] / px, -d[6] / px, d[3] / px, d[4] / px);
+  spriteMalen(ctx, d);
   ctx.restore();
   return true;
 }
@@ -455,7 +555,7 @@ function propHaus(o = {}) {
     schneeHuegel(ctx, -b / 2 + 6, 2, 50, 12, seed);
     schneeHuegel(ctx, b / 2 - 10, 2, 60, 10, seed + 3);
   };
-  const effekte = [{ art: 'funkeln', punkte: lichter, staerke: 0.8 }];
+  const effekte = STIL.schnee ? [{ art: 'funkeln', punkte: lichter, staerke: 0.8 }] : [];
   if (o.kamin !== false) effekte.push({ art: 'rauch', x: kx, y: kaminOben - 6, phase: hash(seed) });
   return requisit('haus', -b / 2 - ueber - 10, kaminOben - 12, b + ueber * 2 + 20, -kaminOben + 16, zeichne, {
     deckung: 'hoch',
@@ -626,7 +726,7 @@ function propTanne(o = {}) {
       }
       ctx.lineTo(breite * 0.24 + 2, yOben + sh);
       ctx.closePath();
-      fuell(ctx, SCHNEE, 1.4);
+      schneeFuell(ctx, 1.4);
       // Schnee an den Spitzen
       schneeKante(ctx, -breite / 2 + 2, -breite / 2 + breite * 0.22, yUnten - 1, 2.5, seed + i, 1.2);
       schneeKante(ctx, breite / 2 - breite * 0.22, breite / 2 - 2, yUnten - 1, 2.5, seed + i + 9, 1.2);
@@ -742,7 +842,7 @@ function propBusch(o = {}) {
       const x = -b / 2 + b * (0.18 + (i / (n - 1)) * 0.64);
       const r = h * (0.5 + hash(seed + i) * 0.25);
       ell(ctx, x, -r * 1.55, r * 0.8, r * 0.38);
-      fuell(ctx, SCHNEE, 1.3);
+      schneeFuell(ctx, 1.3);
     }
     if (o.beeren)
       for (let i = 0; i < 6; i++) {
@@ -833,7 +933,7 @@ function propStein(o = {}) {
       2,
     );
     ell(ctx, -b * 0.05, -h * 0.92, b * 0.34, h * 0.2);
-    fuell(ctx, SCHNEE, 1.3);
+    schneeFuell(ctx, 1.3);
     schneeHuegel(ctx, 0, 2, b * 1.1, 8, 3);
   };
   return requisit('stein', -b / 2 - 10, -h - 10, b + 20, h + 14, zeichne, { deckung: 'niedrig' });
@@ -854,7 +954,7 @@ function propStumpf(o = {}) {
     ell(ctx, 0, -h, b / 2, 6);
     fuell(ctx, '#c9965e', 1.6);
     ell(ctx, 0, -h - 3, b / 2 - 2, 5);
-    fuell(ctx, SCHNEE, 1.2);
+    schneeFuell(ctx, 1.2);
   };
   return requisit('stumpf', -b / 2 - 8, -h - 12, b + 16, h + 14, zeichne, { deckung: 'niedrig' });
 }
@@ -988,7 +1088,7 @@ function propFass() {
       ctx.stroke();
     }
     ell(ctx, 0, -48, 18, 5);
-    fuell(ctx, SCHNEE, 1.3);
+    schneeFuell(ctx, 1.3);
   };
   return requisit('fass', -28, -58, 56, 62, zeichne, { deckung: 'niedrig' });
 }

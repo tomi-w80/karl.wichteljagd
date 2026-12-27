@@ -10,8 +10,8 @@ function neueRunde(o) {
   const mission = o.mission ? MISSIONEN.find((m) => m.id === o.mission) : null;
   const szene = mission
     ? mission.szene
-    : o.szene === 'zufall' || !o.szene
-      ? wahl(SCHAUPLAETZE, Math.random).id
+    : !o.szene || String(o.szene).startsWith('zufall')
+      ? zufallsSzene(o.szene)
       : o.szene;
   const stufe = mission ? mission.stufe : o.stufe || 'normal';
   const seed = o.seed || (Math.random() * 2 ** 32) >>> 0;
@@ -59,7 +59,7 @@ function neueRunde(o) {
   daten.statistik.schauplaetze[szene] = true;
   daten.letzteWahl = { szene: o.szene || szene, stufe };
   speichere();
-  musikStart('spiel');
+  musikStart(aktuelleSaison() === 'winter' ? 'spiel' : 'spiel-' + aktuelleSaison());
   sfx.piep(false);
   oberflaecheImSpiel(true);
   return r;
@@ -173,7 +173,13 @@ function missionStatus(r) {
   return alle ? 'geschafft' : 'offen';
 }
 
-const missionFreigeschaltet = (i) => i === 0 || !!daten.missionen[MISSIONEN[i - 1].id];
+// Jede Jahreszeit hat ihre eigene Reihe: die erste Mission ist offen, jede weitere nach der vorherigen derselben Saison
+function missionFreigeschaltet(i) {
+  const saison = missionSaison(MISSIONEN[i]);
+  for (let k = i - 1; k >= 0; k--)
+    if (missionSaison(MISSIONEN[k]) === saison) return !!daten.missionen[MISSIONEN[k].id];
+  return true;
+}
 
 function missionSterne(r) {
   if (r.grund !== 'geschafft') return 0;
@@ -208,7 +214,12 @@ function rundeBeenden(grund) {
   if (r.mission) {
     r.sterne = missionSterne(r);
     if (r.sterne > (daten.missionen[r.mission.id] || 0)) daten.missionen[r.mission.id] = r.sterne;
-    st.missionenFertig = MISSIONEN.filter((m) => daten.missionen[m.id]).length;
+    st.missionenFertig = MISSIONEN.filter(
+      (m) => missionSaison(m) === 'winter' && daten.missionen[m.id],
+    ).length;
+    st.saisonMissionenFertig = MISSIONEN.filter(
+      (m) => missionSaison(m) !== 'winter' && daten.missionen[m.id],
+    ).length;
   }
   if (r.modus === 'duell' && duell) duell.punkte[duell.index] = r.punkte;
   r.neueErfolge.push(...pruefeErfolge());
@@ -246,7 +257,7 @@ function zumMenue() {
   duell = null;
   spiel.zustand = 'menue';
   zufall = erzeugeZufall(Date.now());
-  ladeSzene(wahl(SCHAUPLAETZE, Math.random).id);
+  ladeSzene(zufallsSzene('zufall-' + aktuelleSaison()));
   klangDaempfen(false);
   musikStart('menue');
   oberflaecheImSpiel(false);
@@ -256,7 +267,7 @@ function zumMenue() {
 // ---------------------------------------------------------------- Duell
 
 function starteDuell(namen, szene, stufe) {
-  const sz = szene === 'zufall' ? wahl(SCHAUPLAETZE, Math.random).id : szene;
+  const sz = String(szene).startsWith('zufall') ? zufallsSzene(szene) : szene;
   duell = {
     namen: namen.map((n, i) => (n || '').trim() || 'Spieler ' + (i + 1)),
     punkte: [null, null],

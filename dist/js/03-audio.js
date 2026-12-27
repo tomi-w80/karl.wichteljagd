@@ -388,7 +388,431 @@ const SPIEL_STUECK = (() => {
   return { bpm: 138, laenge: takte.length * 4, ereignisse: ev.sort((a, b) => a.zeit - b.zeit) };
 })();
 
-const STUECKE = { menue: MENUE_STUECK, spiel: SPIEL_STUECK };
+// Stücke der Jahreszeiten, kompakt beschrieben: je Takt Grundton, Akkordart und Melodie als [Note, Länge in Achteln]
+// (null = Pause). begleitung: 'marsch' (Bass auf 1 und 3, Akkord auf 2 und 4), 'walzer' (3/4), 'offbeat' (Calypso).
+function stueckBauen(o) {
+  const ev = [];
+  const proTakt = o.begleitung === 'walzer' ? 3 : 4;
+  o.takte.forEach(([grund, art, mel], i) => {
+    const b = i * proTakt;
+    const akk = akkordToene(grund + 12, art);
+    ev.push({ zeit: b, art: 'bass', note: grund, laut: 0.2 });
+    if (o.begleitung === 'walzer') {
+      ev.push({ zeit: b + 1, art: 'zupf', noten: akk, laut: 0.045 });
+      ev.push({ zeit: b + 2, art: 'zupf', noten: akk, laut: 0.045 });
+    } else if (o.begleitung === 'offbeat') {
+      ev.push({ zeit: b + 2, art: 'bass', note: grund + 7, laut: 0.14 });
+      for (const z of [0.5, 1.5, 2.5, 3.5]) ev.push({ zeit: b + z, art: 'zupf', noten: akk, laut: 0.045 });
+    } else {
+      ev.push({ zeit: b + 2, art: 'bass', note: grund + 7, laut: 0.15 });
+      ev.push({ zeit: b + 1, art: 'zupf', noten: akk, laut: 0.045 });
+      ev.push({ zeit: b + 3, art: 'zupf', noten: akk, laut: 0.045 });
+    }
+    ev.push({ zeit: b, art: 'flaeche', noten: akk, dauer: proTakt - 0.4, laut: 0.035 });
+    let pos = 0;
+    for (const [n, l] of mel) {
+      if (n) ev.push({ zeit: b + pos / 2, art: o.instrument, note: n, laut: o.laut || 0.11, dauer: l / 2 });
+      pos += l;
+    }
+    for (let k = 0; k < proTakt * 2; k++)
+      ev.push({ zeit: b + k / 2, art: o.rhythmus, laut: k % 2 ? 0.02 : k === 0 ? 0.045 : 0.032 });
+  });
+  return { bpm: o.bpm, laenge: o.takte.length * proTakt, ereignisse: ev.sort((a, b) => a.zeit - b.zeit) };
+}
+
+// Ostern: hüpfendes Flötenstück in F-Dur
+const OSTER_STUECK = stueckBauen({
+  bpm: 132,
+  instrument: 'floete',
+  rhythmus: 'holz',
+  takte: [
+    [
+      53,
+      'dur',
+      [
+        [72, 1],
+        [77, 1],
+        [81, 2],
+        [79, 1],
+        [77, 1],
+        [76, 2],
+      ],
+    ],
+    [
+      46,
+      'dur',
+      [
+        [74, 1],
+        [77, 1],
+        [82, 2],
+        [81, 1],
+        [79, 1],
+        [77, 2],
+      ],
+    ],
+    [
+      48,
+      'dur',
+      [
+        [76, 1],
+        [79, 1],
+        [84, 2],
+        [82, 1],
+        [81, 1],
+        [79, 2],
+      ],
+    ],
+    [
+      53,
+      'dur',
+      [
+        [81, 2],
+        [77, 2],
+        [72, 2],
+        [null, 2],
+      ],
+    ],
+    [
+      50,
+      'moll',
+      [
+        [74, 1],
+        [77, 1],
+        [81, 2],
+        [79, 1],
+        [77, 1],
+        [74, 2],
+      ],
+    ],
+    [
+      46,
+      'dur',
+      [
+        [77, 1],
+        [82, 1],
+        [86, 2],
+        [84, 1],
+        [82, 1],
+        [81, 2],
+      ],
+    ],
+    [
+      48,
+      'dur',
+      [
+        [79, 1],
+        [81, 1],
+        [82, 1],
+        [84, 1],
+        [79, 2],
+        [76, 2],
+      ],
+    ],
+    [
+      53,
+      'dur',
+      [
+        [77, 3],
+        [null, 1],
+        [72, 2],
+        [77, 2],
+      ],
+    ],
+  ],
+});
+
+// Frühling: leichtes Stück in A-Dur mit Flöte, gezupft
+const FRUEHLINGS_STUECK = stueckBauen({
+  bpm: 116,
+  instrument: 'floete',
+  rhythmus: 'shaker',
+  takte: [
+    [
+      45,
+      'dur',
+      [
+        [76, 2],
+        [73, 1],
+        [76, 1],
+        [81, 3],
+        [80, 1],
+      ],
+    ],
+    [
+      50,
+      'dur',
+      [
+        [78, 2],
+        [74, 1],
+        [78, 1],
+        [81, 4],
+      ],
+    ],
+    [
+      52,
+      'dur',
+      [
+        [80, 2],
+        [76, 1],
+        [80, 1],
+        [83, 2],
+        [81, 1],
+        [80, 1],
+      ],
+    ],
+    [
+      45,
+      'dur',
+      [
+        [81, 3],
+        [76, 1],
+        [73, 4],
+      ],
+    ],
+    [
+      42,
+      'moll',
+      [
+        [78, 2],
+        [81, 1],
+        [78, 1],
+        [73, 2],
+        [76, 2],
+      ],
+    ],
+    [
+      50,
+      'dur',
+      [
+        [74, 2],
+        [78, 1],
+        [81, 1],
+        [86, 4],
+      ],
+    ],
+    [
+      52,
+      'dur',
+      [
+        [83, 1],
+        [81, 1],
+        [80, 1],
+        [78, 1],
+        [76, 2],
+        [80, 2],
+      ],
+    ],
+    [
+      45,
+      'dur',
+      [
+        [81, 4],
+        [null, 2],
+        [76, 2],
+      ],
+    ],
+  ],
+});
+
+// Sommer: Calypso mit Marimba in C-Dur
+const SOMMER_STUECK = stueckBauen({
+  bpm: 124,
+  instrument: 'marimba',
+  rhythmus: 'shaker',
+  begleitung: 'offbeat',
+  laut: 0.13,
+  takte: [
+    [
+      48,
+      'dur',
+      [
+        [72, 1],
+        [76, 1],
+        [79, 1],
+        [null, 1],
+        [79, 1],
+        [81, 1],
+        [79, 2],
+      ],
+    ],
+    [
+      53,
+      'dur',
+      [
+        [77, 1],
+        [81, 1],
+        [84, 1],
+        [null, 1],
+        [84, 1],
+        [86, 1],
+        [84, 2],
+      ],
+    ],
+    [
+      55,
+      'dur',
+      [
+        [83, 1],
+        [79, 1],
+        [74, 1],
+        [null, 1],
+        [74, 1],
+        [77, 1],
+        [79, 2],
+      ],
+    ],
+    [
+      48,
+      'dur',
+      [
+        [76, 2],
+        [72, 1],
+        [76, 1],
+        [79, 4],
+      ],
+    ],
+    [
+      45,
+      'moll',
+      [
+        [76, 1],
+        [81, 1],
+        [84, 1],
+        [null, 1],
+        [84, 1],
+        [83, 1],
+        [81, 2],
+      ],
+    ],
+    [
+      53,
+      'dur',
+      [
+        [81, 1],
+        [77, 1],
+        [72, 1],
+        [null, 1],
+        [77, 1],
+        [81, 1],
+        [84, 2],
+      ],
+    ],
+    [
+      55,
+      'dur',
+      [
+        [86, 1],
+        [84, 1],
+        [83, 1],
+        [81, 1],
+        [79, 2],
+        [74, 2],
+      ],
+    ],
+    [
+      48,
+      'dur',
+      [
+        [72, 3],
+        [null, 1],
+        [79, 1],
+        [76, 1],
+        [72, 2],
+      ],
+    ],
+  ],
+});
+
+// Herbst: ruhiger Walzer in a-Moll mit gezupfter Gitarre und Flöte
+const HERBST_STUECK = stueckBauen({
+  bpm: 108,
+  instrument: 'floete',
+  rhythmus: 'holz',
+  begleitung: 'walzer',
+  laut: 0.1,
+  takte: [
+    [
+      45,
+      'moll',
+      [
+        [76, 2],
+        [72, 2],
+        [69, 2],
+      ],
+    ],
+    [
+      41,
+      'dur',
+      [
+        [72, 2],
+        [77, 2],
+        [81, 2],
+      ],
+    ],
+    [
+      48,
+      'dur',
+      [
+        [79, 2],
+        [76, 2],
+        [72, 2],
+      ],
+    ],
+    [
+      52,
+      'dur',
+      [
+        [71, 2],
+        [74, 2],
+        [76, 2],
+      ],
+    ],
+    [
+      45,
+      'moll',
+      [
+        [81, 3],
+        [79, 1],
+        [76, 2],
+      ],
+    ],
+    [
+      50,
+      'moll',
+      [
+        [77, 2],
+        [74, 2],
+        [77, 2],
+      ],
+    ],
+    [
+      52,
+      'dur',
+      [
+        [76, 2],
+        [74, 2],
+        [71, 2],
+      ],
+    ],
+    [
+      45,
+      'moll',
+      [
+        [69, 4],
+        [null, 2],
+      ],
+    ],
+  ],
+});
+
+const STUECKE = {
+  menue: MENUE_STUECK,
+  spiel: SPIEL_STUECK,
+  'spiel-ostern': OSTER_STUECK,
+  'spiel-fruehling': FRUEHLINGS_STUECK,
+  'spiel-sommer': SOMMER_STUECK,
+  'spiel-herbst': HERBST_STUECK,
+};
 
 function musikStart(name) {
   klang.wunschMusik = name;
@@ -436,6 +860,31 @@ function spieleEreignis(e, t, schlag) {
       break;
     case 'schelle':
       schelle(t, e.laut, bus);
+      break;
+    case 'floete':
+      ton(midiFrequenz(e.note), t, Math.max(0.2, e.dauer * schlag * 1.05), {
+        typ: 'sine',
+        laut: e.laut,
+        attack: 0.03,
+        vibrato: 5,
+        bus,
+      });
+      ton(midiFrequenz(e.note) * 2, t, Math.max(0.15, e.dauer * schlag * 0.8), {
+        typ: 'sine',
+        laut: e.laut * 0.18,
+        attack: 0.04,
+        bus,
+      });
+      break;
+    case 'marimba':
+      ton(midiFrequenz(e.note), t, 0.35, { typ: 'sine', laut: e.laut, attack: 0.002, bus });
+      ton(midiFrequenz(e.note) * 4, t, 0.06, { typ: 'sine', laut: e.laut * 0.3, attack: 0.001, bus });
+      break;
+    case 'holz':
+      ton(1600, t, 0.04, { typ: 'sine', bis: 1200, laut: e.laut * 0.9, attack: 0.001, bus });
+      break;
+    case 'shaker':
+      rauschen(t, 0.05, { filter: 'highpass', ff: 6000, laut: e.laut * 0.9, attack: 0.01, bus });
       break;
   }
 }
@@ -518,6 +967,67 @@ const UMGEBUNG = {
       ['fahne', 0.1],
     ],
   },
+  wiese: {
+    wind: 0.025,
+    windFreq: 600,
+    zufall: [
+      ['vogel', 0.35],
+      ['amsel', 0.12],
+      ['biene', 0.08],
+    ],
+  },
+  hof: {
+    wind: 0.025,
+    windFreq: 550,
+    zufall: [
+      ['huhn', 0.3],
+      ['hahn', 0.025],
+      ['vogel', 0.15],
+    ],
+  },
+  garten: {
+    wind: 0.02,
+    windFreq: 650,
+    zufall: [
+      ['vogel', 0.3],
+      ['amsel', 0.15],
+      ['biene', 0.15],
+    ],
+  },
+  strand: {
+    wellen: 0.09,
+    zufall: [
+      ['moewe', 0.18],
+      ['lachen', 0.03],
+    ],
+  },
+  hafen: {
+    wellen: 0.06,
+    zufall: [
+      ['moewe', 0.2],
+      ['horn', 0.015],
+      ['glockeFern', 0.02],
+      ['knarren', 0.05],
+    ],
+  },
+  herbstwald: {
+    wind: 0.07,
+    windFreq: 420,
+    zufall: [
+      ['rascheln', 0.25],
+      ['specht', 0.05],
+      ['vogel', 0.06],
+    ],
+  },
+  feld: {
+    wind: 0.06,
+    windFreq: 480,
+    zufall: [
+      ['kraehe', 0.08],
+      ['rascheln', 0.2],
+      ['hund', 0.015],
+    ],
+  },
 };
 
 function umgebungStart(art) {
@@ -557,6 +1067,7 @@ function umgebungStart(art) {
   if (def.wind) schleife('lowpass', def.windFreq, 0.7, def.wind, 0.11);
   if (def.gemurmel) schleife('bandpass', 700, 2.5, def.gemurmel, 0.6);
   if (def.feuer) schleife('lowpass', 300, 0.5, def.feuer, 0.4);
+  if (def.wellen) schleife('lowpass', 420, 0.6, def.wellen, 0.09);
   klang.umgebung = { art, def, knoten, letzte: ctx.currentTime };
 }
 
@@ -651,6 +1162,83 @@ function umgebungsEreignis(art, t) {
     case 'fahne':
       rauschen(t, 0.35, { filter: 'bandpass', ff: 800, q: 0.8, laut: 0.03, bus });
       break;
+    case 'amsel':
+      for (let i = 0; i < 4; i++) {
+        const f = 1400 + r() * 900;
+        ton(f, t + i * 0.16, 0.12, { bis: f * (0.8 + r() * 0.5), laut: 0.016, vibrato: 20, bus });
+      }
+      break;
+    case 'biene':
+      ton(220 + r() * 40, t, 1.2, {
+        typ: 'sawtooth',
+        laut: 0.008,
+        vibrato: 9,
+        filter: 'bandpass',
+        ff: 600,
+        q: 3,
+        bus,
+      });
+      break;
+    case 'huhn':
+      for (let i = 0; i < 2 + Math.floor(r() * 3); i++)
+        ton(700 + r() * 200, t + i * 0.13, 0.07, {
+          typ: 'square',
+          bis: 500,
+          laut: 0.012,
+          filter: 'bandpass',
+          ff: 1200,
+          q: 4,
+          bus,
+        });
+      break;
+    case 'hahn':
+      [0, 0.18, 0.36, 0.6].forEach((d, i) =>
+        ton([600, 800, 900, 700][i], t + d, i === 3 ? 0.5 : 0.16, {
+          typ: 'sawtooth',
+          bis: [700, 900, 950, 450][i],
+          laut: 0.02,
+          filter: 'bandpass',
+          ff: 1300,
+          q: 3,
+          bus,
+        }),
+      );
+      break;
+    case 'moewe':
+      for (let i = 0; i < 2 + Math.floor(r() * 2); i++)
+        ton(1500 + r() * 300, t + i * 0.22, 0.18, {
+          typ: 'sawtooth',
+          bis: 1000,
+          laut: 0.012,
+          filter: 'bandpass',
+          ff: 1800,
+          q: 4,
+          bus,
+        });
+      break;
+    case 'horn':
+      ton(110, t, 1.4, { typ: 'sawtooth', laut: 0.03, attack: 0.1, filter: 'lowpass', ff: 500, bus });
+      ton(165, t, 1.4, { typ: 'sawtooth', laut: 0.015, attack: 0.1, filter: 'lowpass', ff: 500, bus });
+      break;
+    case 'rascheln':
+      rauschen(t, 0.4 + r() * 0.4, { filter: 'bandpass', ff: 2500 + r() * 1500, q: 0.7, laut: 0.03, bus });
+      break;
+    case 'specht':
+      for (let i = 0; i < 8; i++)
+        ton(1100, t + i * 0.05, 0.02, { typ: 'square', laut: 0.012, filter: 'bandpass', ff: 1500, bus });
+      break;
+    case 'kraehe':
+      for (let i = 0; i < 2; i++)
+        ton(420, t + i * 0.35, 0.22, {
+          typ: 'sawtooth',
+          bis: 360,
+          laut: 0.022,
+          filter: 'bandpass',
+          ff: 900,
+          q: 2,
+          bus,
+        });
+      break;
   }
 }
 
@@ -666,8 +1254,22 @@ const sfx = {
   platsch() {
     const t = this.t();
     if (!t) return;
-    rauschen(t, 0.12, { filter: 'lowpass', ff: 1400, ffBis: 300, laut: 0.25 });
-    ton(110, t, 0.08, { bis: 60, laut: 0.15 });
+    const saison = typeof aktuelleSaison === 'function' ? aktuelleSaison() : 'winter';
+    if (saison === 'sommer') {
+      // Wasserbombe: Platschen mit hellem Spritzen
+      rauschen(t, 0.25, { filter: 'bandpass', ff: 1800, ffBis: 600, q: 0.8, laut: 0.3 });
+      for (let i = 0; i < 4; i++)
+        ton(900 + Math.random() * 900, t + 0.04 + i * 0.03, 0.05, { bis: 1800, laut: 0.04 });
+    } else if (saison === 'herbst') {
+      rauschen(t, 0.3, { filter: 'bandpass', ff: 3000, ffBis: 1500, q: 0.6, laut: 0.18 });
+    } else if (saison === 'ostern' || saison === 'fruehling') {
+      // Farb- und Blütenbälle machen „plopp“
+      ton(420, t, 0.09, { bis: 160, laut: 0.18 });
+      rauschen(t, 0.1, { filter: 'lowpass', ff: 1600, ffBis: 400, laut: 0.15 });
+    } else {
+      rauschen(t, 0.12, { filter: 'lowpass', ff: 1400, ffBis: 300, laut: 0.25 });
+      ton(110, t, 0.08, { bis: 60, laut: 0.15 });
+    }
   },
   treffer(typ) {
     const t = this.t();
@@ -689,6 +1291,26 @@ const sfx = {
         rauschen(t + 0.05, 0.3, { filter: 'bandpass', ff: 600, laut: 0.06 });
         break;
       case 'schneemann':
+        if (typeof aktuelleSaison === 'function' && aktuelleSaison() !== 'winter') {
+          // Küken, Schnecke, Gummiente und Vogelscheuche: ein empörtes Quietschen
+          ton(1100 * h, t + 0.03, 0.18, {
+            typ: 'square',
+            bis: 1700 * h,
+            laut: 0.06,
+            filter: 'bandpass',
+            ff: 1800,
+            q: 3,
+          });
+          ton(1500 * h, t + 0.2, 0.12, {
+            typ: 'square',
+            bis: 1100 * h,
+            laut: 0.05,
+            filter: 'bandpass',
+            ff: 1800,
+            q: 3,
+          });
+          break;
+        }
         rauschen(t, 0.35, { filter: 'lowpass', ff: 700, ffBis: 200, laut: 0.25 });
         ton(300, t + 0.05, 0.15, { bis: 150, laut: 0.06 });
         break;

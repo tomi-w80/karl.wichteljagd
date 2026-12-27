@@ -28,6 +28,7 @@ function standardDaten() {
       maxKombo: 0,
       schauplaetze: {},
       missionenFertig: 0,
+      saisonMissionenFertig: 0,
     },
     erfolge: {}, // id: Datum
     missionen: {}, // id: Sterne (1–3)

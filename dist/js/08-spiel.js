@@ -70,6 +70,7 @@ function bildschirmZuLogisch(cx, cy) {
 }
 
 function ladeSzene(id) {
+  spritesLaden(saisonVon(id));
   spiel.szene = baueSzene(id);
   szeneVorzeichnen(spiel.szene, spiel.rs);
   spiel.figuren = [];
@@ -81,12 +82,16 @@ function ladeSzene(id) {
   for (const g of spiel.szene.geheimnisse) spiel.geheim[g.id] = { gefunden: false, laeuten: 0, sperre: 0 };
   spiel.kamera = clamp((WELT_BREITE - spiel.W) / 2, 0, WELT_BREITE - spiel.W);
   umgebungStart(spiel.szene.umgebung);
+  if (spiel.wetter !== SAISONS[spiel.szene.saison].wetter) flockenAnlegen();
 }
 
 // ---------------------------------------------------------------- Schneefall
 
+// Wetter der Jahreszeit: Schnee, Blüten, Laub oder (im Sommer) ein paar Pollen im Sonnenlicht
 function flockenAnlegen() {
-  const n = { wenig: 50, normal: 120, viel: 240 }[daten.einstellungen.schnee] || 120;
+  const wetter = SAISONS[aktuelleSaison()].wetter;
+  const faktor = { schnee: 1, blueten: 0.3, laub: 0.22, sonne: 0.12 }[wetter] || 1;
+  const n = Math.round(({ wenig: 50, normal: 120, viel: 240 }[daten.einstellungen.schnee] || 120) * faktor);
   const r = erzeugeZufall(99);
   spiel.flocken = [];
   for (let i = 0; i < n; i++)
@@ -96,7 +101,10 @@ function flockenAnlegen() {
       tiefe: zw(0.3, 1, r),
       ph: r() * 6.28,
       r: zw(0.8, 2.8, r),
+      farbe: Math.floor(r() * 4),
+      dreh: r() * 6.28,
     });
+  spiel.wetter = wetter;
 }
 
 let windT = 0;
@@ -104,7 +112,8 @@ function flockenBewegen(dt, kameraDelta) {
   windT += dt;
   const wind = Math.sin(windT * 0.13) * 30 + Math.sin(windT * 0.47) * 12;
   for (const f of spiel.flocken) {
-    f.y += (18 + f.tiefe * 38) * dt;
+    f.y += (spiel.wetter === 'sonne' ? 4 : 18 + f.tiefe * 38) * dt;
+    f.dreh += dt * (1 + f.tiefe) * 1.6;
     f.x += (wind * f.tiefe + Math.sin(spiel.t * 1.3 + f.ph) * 8) * dt - kameraDelta * f.tiefe * 0.9;
     if (f.y > H + 5) {
       f.y = -5;
@@ -115,8 +124,35 @@ function flockenBewegen(dt, kameraDelta) {
   }
 }
 
+const BLUETEN_FARBEN = ['#ffd1e3', '#ffffff', '#ffb3cf', '#fff0b3'];
 function flockenZeichnen(ctx) {
   const innen = spiel.szene && spiel.szene.innen;
+  if (spiel.wetter && spiel.wetter !== 'schnee') {
+    for (const f of spiel.flocken) {
+      const r = (f.r + 1.5) * f.tiefe * 1.6;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.dreh);
+      ctx.scale(1, 0.55 + Math.sin(f.dreh * 1.7) * 0.35);
+      if (spiel.wetter === 'laub') {
+        ell(ctx, 0, 0, r * 1.5, r * 0.7);
+        ctx.fillStyle = LAUB_FARBEN[f.farbe % LAUB_FARBEN.length];
+        ctx.fill();
+      } else if (spiel.wetter === 'blueten') {
+        ell(ctx, 0, 0, r, r * 0.7);
+        ctx.fillStyle = BLUETEN_FARBEN[f.farbe];
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.35 + Math.sin(f.dreh * 2) * 0.25;
+        kreis(ctx, 0, 0, r * 0.45);
+        ctx.fillStyle = '#fff6c8';
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+    return;
+  }
   ctx.fillStyle = innen ? 'rgba(255,230,170,0.55)' : 'rgba(255,255,255,0.9)';
   for (const f of spiel.flocken) {
     if (innen && f.tiefe < 0.6) continue;
@@ -151,8 +187,33 @@ function partikel(x, y, art, n, o = {}) {
     });
   }
 }
-const schneeSpritzer = (x, y, s = 1) =>
-  partikel(x, y, 'schnee', 14, { rMin: 2 * s, rMax: 5 * s, vMax: 200 * s });
+// Spritzer beim Aufprall eines Wurfgeschosses (je nach Jahreszeit Schnee, Farbe, Blüten, Wasser oder Laub)
+function schneeSpritzer(x, y, s = 1) {
+  const o = { rMin: 2 * s, rMax: 5 * s, vMax: 200 * s };
+  switch (aktuelleSaison()) {
+    case 'ostern':
+      return partikel(x, y, 'schnee', 16, Object.assign(o, { farben: FARBBALL_FARBEN }));
+    case 'fruehling':
+      return partikel(x, y, 'blatt', 14, Object.assign(o, { farben: BLUETEN_FARBEN, g: 260, dauer: 1.3 }));
+    case 'sommer':
+      return partikel(
+        x,
+        y,
+        'schnee',
+        18,
+        Object.assign(o, { farben: ['#bfe8ff', '#e9f8ff', '#7fd0ff'], rMax: 4 * s }),
+      );
+    case 'herbst':
+      return partikel(
+        x,
+        y,
+        'blatt',
+        12,
+        Object.assign(o, { farben: LAUB_FARBEN, g: 260, dauer: 1.4, rMax: 6 * s }),
+      );
+  }
+  return partikel(x, y, 'schnee', 14, o);
+}
 const konfetti = (x, y) =>
   partikel(x, y, 'konfetti', 26, { farben: LICHTFARBEN, hoch: 160, g: 380, dauer: 1.4, rMin: 3, rMax: 5 });
 const goldGlitzer = (x, y) =>
@@ -165,7 +226,20 @@ const goldGlitzer = (x, y) =>
     rMax: 7,
   });
 function puff(x, y, s = 1) {
+  const saison = aktuelleSaison();
+  if (saison === 'herbst')
+    partikel(x, y, 'blatt', 8, { farben: LAUB_FARBEN, hoch: 140, g: 300, rMin: 3, rMax: 6 });
+  if (saison === 'ostern' || saison === 'fruehling')
+    partikel(x, y, 'blatt', 6, {
+      farben: ['#7cc457', '#9bd46b', '#ffffff'],
+      hoch: 120,
+      g: 320,
+      rMin: 2,
+      rMax: 4,
+    });
   partikel(x, y, 'rauch', 10, {
+    farbe:
+      saison === 'sommer' ? 'rgba(240,222,176,0.85)' : saison === 'winter' ? '' : 'rgba(226,232,214,0.7)',
     vMin: 20,
     vMax: 80,
     hoch: 20,
@@ -188,7 +262,7 @@ function partikelBewegen(dt) {
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.rot += p.vr * dt;
-    if (p.art === 'konfetti' || p.art === 'note') p.vx *= 1 - dt * 1.5;
+    if (p.art === 'konfetti' || p.art === 'note' || p.art === 'blatt') p.vx *= 1 - dt * 1.5;
   }
   spiel.partikel = spiel.partikel.filter((p) => p.life < p.max);
   for (const t of spiel.texte) t.t += dt;
@@ -202,12 +276,21 @@ function partikelZeichnen(ctx) {
     switch (p.art) {
       case 'schnee':
         kreis(ctx, p.x, p.y, p.r);
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = p.farbe;
         ctx.fill();
+        break;
+      case 'blatt':
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ell(ctx, 0, 0, p.r * 1.3, p.r * 0.6);
+        ctx.fillStyle = p.farbe;
+        ctx.fill();
+        ctx.restore();
         break;
       case 'rauch':
         kreis(ctx, p.x, p.y, p.r * (1.5 - a * 0.5));
-        ctx.fillStyle = 'rgba(240,245,252,0.8)';
+        ctx.fillStyle = p.farbe && p.farbe !== '#ffffff' ? p.farbe : 'rgba(240,245,252,0.8)';
         ctx.fill();
         break;
       case 'konfetti':
@@ -264,7 +347,7 @@ const figurenKontext = {
       sy = f.y + f.versatz - 50 * f.s;
     const zx = zw(spiel.W * 0.2, spiel.W * 0.8, Math.random),
       zy = zw(H * 0.25, H * 0.7, Math.random);
-    spiel.wuerfe.push({ art: 'muffel', x0: sx, y0: sy, x1: zx, y1: zy, t: 0, dauer: 0.45 });
+    spiel.wuerfe.push({ art: 'muffel', x0: sx, y0: sy, x1: zx, y1: zy, t: 0, dauer: 0.45, i: 0 });
     sfx.muffelWurf();
   },
   puff,
@@ -307,6 +390,7 @@ function schiessen(sx, sy) {
     y1: sy,
     t: 0,
     dauer: 0.11,
+    i: r.schuesse,
   });
   const ziel = trefferSuchen(wx, wy);
   if (ziel && ziel.figur) figurGetroffen(ziel.figur, wx, wy);
@@ -627,6 +711,8 @@ function schritt(dt) {
   if (!spiel.szene) return;
   if (spiel.zustand === 'pause') return;
   spiel.t += dt;
+  // Sind inzwischen Blender-Bilder geladen worden, die Requisiten neu vorzeichnen
+  if (spiel.szene.spriteStand !== spriteStand()) szeneVorzeichnen(spiel.szene, spiel.rs);
   const kd = kameraBewegen(dt);
   flockenBewegen(dt, kd);
   for (const id in spiel.geheim) {
@@ -757,23 +843,35 @@ function wuerfeZeichnen(ctx) {
     const bogen = Math.sin(p * Math.PI) * (w.art === 'ball' ? 40 : 60);
     const y = lerp(w.y0, w.y1, p) - bogen;
     const r = w.art === 'ball' ? lerp(16, 5, p) : lerp(6, 40, p);
-    kreis(ctx, x, y, r);
-    ctx.fillStyle = rgrad(ctx, x - r * 0.3, y - r * 0.3, r * 0.1, r, [
-      [0, '#ffffff'],
-      [1, '#c9d8f0'],
-    ]);
-    ctx.fill();
-    strich(ctx, 1.4);
+    if (w.art === 'ball') geschoss(ctx, x, y, r, aktuelleSaison(), w.i);
+    else klecksGeschoss(ctx, x, y, r, aktuelleSaison());
   }
 }
 
-// Schneeklatscher des Weihnachtsmuffels auf der "Scheibe"
+// Was der Störenfried wirft: Schnee, Farbe, Erde, Wasser oder Laub
+const KLECKS_FARBEN = {
+  winter: ['#f5f9ff', 'rgba(180,200,235,0.5)'],
+  ostern: ['#ff8fc0', 'rgba(255,224,102,0.75)'],
+  fruehling: ['#7a5534', 'rgba(70,48,30,0.55)'],
+  sommer: ['rgba(150,215,255,0.75)', 'rgba(235,250,255,0.6)'],
+  herbst: ['#d9792b', 'rgba(170,70,30,0.6)'],
+};
+function klecksGeschoss(ctx, x, y, r, saison) {
+  if (saison === 'winter') return geschoss(ctx, x, y, r, 'winter');
+  kreis(ctx, x, y, r);
+  ctx.fillStyle = KLECKS_FARBEN[saison][0];
+  ctx.fill();
+  strich(ctx, 1.4);
+}
+
+// Klecks des Störenfrieds (Schnee, Farbe, Erde, Wasser, Laub) auf der "Scheibe"
 function kleckseZeichnen(ctx) {
   for (const k of spiel.kleckse) {
     const a = k.t > k.dauer - 0.8 ? (k.dauer - k.t) / 0.8 : 1;
     const rutsch = k.t * 10;
+    const farben = KLECKS_FARBEN[aktuelleSaison()];
     ctx.globalAlpha = a * 0.96;
-    ctx.fillStyle = '#f5f9ff';
+    ctx.fillStyle = farben[0];
     const r0 = 70;
     for (let i = 0; i < 9; i++) {
       const w = (i / 9) * Math.PI * 2 + k.seed;
@@ -793,7 +891,7 @@ function kleckseZeichnen(ctx) {
       rr(ctx, x - 7, k.y, 14, r0 * 0.6 + rutsch * (0.6 + hash(k.seed + i * 3)), 7);
       ctx.fill();
     }
-    ctx.fillStyle = 'rgba(180,200,235,0.5)';
+    ctx.fillStyle = farben[1];
     kreis(ctx, k.x + 12, k.y + rutsch * 0.3 + 10, r0 * 0.35);
     ctx.fill();
   }
@@ -867,7 +965,7 @@ function hudZeichnen(ctx) {
       konturText(
         ctx,
         (st.verletzt ? '✗ ' : st.erfuellt ? '✓ ' : '• ') +
-          zielText(z) +
+          zielText(z, aktuelleSaison()) +
           (st.text ? ' (' + st.text + ')' : ''),
         22,
         y,
@@ -887,16 +985,7 @@ function hudZeichnen(ctx) {
   let x0 = spiel.touch ? W / 2 - gesamt / 2 : W - gesamt - 18;
   for (let i = 0; i < n; i++) {
     const x = x0 + i * (ballR * 2 + 4) + ballR;
-    const voll = i < r.munition;
-    kreis(ctx, x, unten, ballR);
-    ctx.fillStyle = voll
-      ? rgrad(ctx, x - 3, unten - 3, 1, ballR, [
-          [0, '#ffffff'],
-          [1, '#bcd0ee'],
-        ])
-      : 'rgba(30,40,80,0.35)';
-    ctx.fill();
-    strich(ctx, 1.6);
+    geschoss(ctx, x, unten, ballR, aktuelleSaison(), i, i >= r.munition);
   }
   if (r.ladenT > 0) {
     const p = 1 - r.ladenT / NACHLADEZEIT;

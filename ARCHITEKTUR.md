@@ -55,7 +55,8 @@ darf sie auch spätere Funktionen aufrufen (die existieren dann bereits). `13-st
 | 03 | `audio.js` | Musik, Umgebungsgeräusche und Effekte, alles per Web Audio erzeugt (keine Tondateien) |
 | 04 | `zeichnen.js` | Comic-Zeichenhelfer und alle Requisiten (`propHaus`, `propTanne`, `propMarktstand` …) |
 | 05 | `figuren-grafik.js` | Zeichnungen der Figuren mit allen Posen (`zeichneFigur`); Blender-Bilder laden und auswählen (`spriteFigur`, `spriteBild`) |
-| 06 | `szenen.js` | Die sechs Schauplätze (`SZENEN_BAU`), Bildebenen, Masken, Geheimnisse, Vorschaubilder |
+| 06 | `szenen.js` | Die sechs Winter-Schauplätze (`SZENEN_BAU`), Bildebenen, Masken, Geheimnisse, Vorschaubilder |
+| 06 | `szenen-jahreszeiten.js` | Landschaften ohne Schnee, Requisiten und die acht Schauplätze von Ostern, Frühling, Sommer und Herbst |
 | 07 | `figuren.js` | Erscheinen, Verhalten (laufen, gucken, fliegen, Schlitten, Fallschirm …), Trefferflächen, Reaktionen |
 | 08 | `spiel.js` | Spielzustand, Eingabe (Maus, Touch, Tastatur), Werfen, Punkte, Kombo, Geheimnisse, Zeichnen, Anzeige |
 | 09 | `modi-und-missionen.js` | Runden, Endlos-Stufen, Missionsziele und Sterne, Rundenende, Pause, Duell |
@@ -77,6 +78,13 @@ die Laufbahnen (`bahnen`) und Kennzeichen wie `nacht` oder `innen`. Eine Überra
 `stelle(propBusch(...), 900, 430, { geheim: { typ: 'geschenk', dx: 0, dy: -40 } })`.
 Glocken, Weihnachtsbäume und Schornsteine werden automatisch aus den Requisiten erkannt.
 
+**Jahreszeiten:** `SAISONS` in `01-grunddaten.js` beschreibt je Jahreszeit Name, Wurfgeschoss, Wetter und die
+Figuren der neun Rollen (`figuren.wichtel`, `figuren.rentier` …: Name, Text, Bildname, Trefferbox `box`). Die
+Spiellogik kennt nur die Rollen; Punkte und Verhalten bleiben gleich. Jeder Schauplatz hat in `SCHAUPLAETZE`
+ein Feld `saison`. Beim Laden einer Szene setzt `stilSetzen` den Zeichenstil (Schnee oder nicht), und
+`spritesLaden` lädt nur die Bild-Atlanten dieser Jahreszeit nach. `aktuelleSaison()` liefert die Jahreszeit der
+geladenen Szene.
+
 **Neue Mission:** In `MISSIONEN` anhängen. Zielarten: `wichtel`, `typ`, `punkte`, `kombo`, `geheimnis`,
 `quote` und `ohne` (diese Figur darf nicht getroffen werden).
 
@@ -93,6 +101,7 @@ Schütze, der sichtbare Figuren mit Pluspunkten anvisiert.
 | --- | --- |
 | `automatischer-spieler.cjs` | alle Schauplätze und Modi durchspielen, Ergebnis, Bestenliste, Duell, Mission, Pause |
 | `regeln-und-erfolge.cjs` | Punktetabelle, Kombo, Nachladen, Geheimnisse, Erfolge, Missionen, Spielstände |
-| `schauplaetze.cjs` | sechs Orte, Verstecke, Überraschungen, Kamera, Handy-Größen |
+| `schauplaetze.cjs` | alle 14 Orte, Verstecke, Überraschungen, Kamera, Handy-Größen |
 | `offline-modus.cjs` | Service Worker: Offline-Vorrat vollständig, online frisch, offline aus dem Cache |
 | `sprites.cjs` | Blender-Bilder: Daten und Atlanten stimmig, alle Posen vorhanden, Offline-Vorrat, Rückfall auf Vektorgrafik |
+| `jahreszeiten.cjs` | Figuren, Bilder, Schauplätze, Missionen und Musik je Jahreszeit; je Jahreszeit eine Runde |

@@ -13,6 +13,7 @@ Alles ist Code: Es gibt keine `.blend`-Dateien und keine fremden Modelle oder Te
 | Datei | Inhalt |
 | --- | --- |
 | `figuren.py` | Baut eine Figur oder ein Requisit aus Grundformen, stellt Posen ein und rendert die Einzelbilder |
+| `saisonfiguren.py` | Figuren und Requisiten für Ostern, Frühling, Sommer und Herbst (wird von `figuren.py` geladen) |
 | `atlas.py` | Schneidet die Bilder zu, packt sie in Atlanten (`dist/sprites/figuren-*.webp`) und schreibt `dist/sprites/figuren.js` |
 | `alle_rendern.sh` | Rendert alles (parallel) und ruft danach `atlas.py` auf |
 | `render/` | Zwischenergebnisse (PNG + JSON), nicht im Repository |
@@ -33,8 +34,10 @@ Einzelne Pose zum Ausprobieren:
 blender -b --factory-startup --python blender/figuren.py -- /tmp/probe wichtel winken
 ```
 
-Nach dem Rendern ändern sich die Dateien unter `dist/sprites/`. Kommt ein Atlas hinzu (`figuren-2.webp`),
-muss er in `dist/sw.js` bei `APP_FILES` eingetragen werden; `tests/sprites.cjs` prüft das.
+Nach dem Rendern ändern sich die Dateien unter `dist/sprites/`. Die Atlanten sind nach Gruppen getrennt
+(`figuren-<gruppe>-<n>.webp`): `winter`, `ostern`, `fruehling`, `sommer`, `herbst` und `jahr` (Requisiten ohne
+Schnee für alle anderen Jahreszeiten). Das Spiel lädt nur die Gruppen der gerade gespielten Jahreszeit.
+Kommt ein Atlas hinzu, muss er in `dist/sw.js` bei `APP_FILES` eingetragen werden; `tests/sprites.cjs` prüft das.
 
 ## Wie es zusammenpasst
 
@@ -46,6 +49,8 @@ muss er in `dist/sw.js` bei `APP_FILES` eingetragen werden; `tests/sprites.cjs` 
   wechseln, steht in `SPRITE_TAKT` in `05-figuren-grafik.js` und entspricht dem Takt der Vektorfiguren.
 - **Treffer und Verstecke** hängen nicht von den Bildern ab: Trefferflächen stehen in `07-figuren.js`, und die
   Deckungsmasken der Requisiten entstehen aus dem, was tatsächlich gezeichnet wird.
+- **Ohne Schnee:** Tannen, Büsche, Fässer und andere Winter-Requisiten gibt es zusätzlich als Variante ohne
+  Schnee (Name mit angehängtem `g`, etwa `tanne4g`). Das Spiel nimmt sie automatisch außerhalb des Winters.
 - **Requisiten** mit versteckten Überraschungen (Häuser, Kirche, Weihnachtsbäume …) bleiben Vektorgrafik,
   weil Fenster, Schornsteine und Lichter aus deren Zeichnung berechnet werden.
 

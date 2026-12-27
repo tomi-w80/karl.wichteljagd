@@ -852,8 +852,9 @@ function zeichneImSchnee(ctx, typ, t) {
 
 // Kleines Bild einer Figur (für Anleitung und Erfolge)
 const figurenBildCache = {};
-function figurenBild(typ, groesse = 64) {
-  const k = typ + groesse + (spritesAktiv() ? '3d' : '');
+function figurenBild(typ, groesse = 64, saison = 'winter') {
+  spritesLaden(saison);
+  const k = typ + groesse + saison + ':' + spriteStand();
   if (figurenBildCache[k]) return figurenBildCache[k];
   const c = document.createElement('canvas');
   c.width = c.height = groesse * 2;
@@ -867,19 +868,22 @@ function figurenBild(typ, groesse = 64) {
   zeichneFigur(ctx, typ, {
     t: 0.4,
     pose: typ === 'geschenk' || typ === 'zeit' ? 'stehen' : typ === 'muffel' ? 'frech' : 'stehen',
+    saison,
   });
   const url = c.toDataURL ? c.toDataURL() : '';
   // Solange die Blender-Bilder noch laden, nicht merken (sonst bliebe die Vektorgrafik hängen)
-  if (sprites.bereit || typeof SPRITE_DATEN === 'undefined') figurenBildCache[k] = url;
+  if (typeof SPRITE_DATEN === 'undefined' || saisonBilderBereit(saison)) figurenBildCache[k] = url;
   return url;
 }
 
 /* ------------------------------------------------------------------ Blender-Figuren
- * Die Figuren gibt es zusätzlich als in Blender gerenderte Bilder (blender/README.md).
- * SPRITE_DATEN kommt aus sprites/figuren.js. Fehlen die Bilder oder sind sie noch nicht geladen,
- * oder ist „3D-Figuren“ in den Einstellungen aus, zeichnet das Spiel die Vektorfiguren oben.
+ * Figuren und viele Requisiten gibt es als in Blender gerenderte Bilder (blender/README.md).
+ * SPRITE_DATEN kommt aus sprites/figuren.js; die Atlanten sind nach Jahreszeiten gruppiert und werden erst
+ * geladen, wenn eine Szene dieser Jahreszeit gebraucht wird. Fehlen die Bilder noch, zeichnet das Spiel die
+ * Vektorfiguren oben. Im Winter lässt sich die 3D-Grafik in den Einstellungen abschalten; die Figuren der
+ * anderen Jahreszeiten gibt es nur als 3D-Grafik.
  */
-const sprites = { bereit: false, bilder: [], anzahl: {} };
+const sprites = { bilder: [], anzahl: {}, gruppen: {}, stand: 0 };
 
 // Wie schnell die Bilder einer Bewegung wechseln (wie die Vektoranimation: ein Zyklus = 2π / Takt Sekunden)
 const SPRITE_TAKT = {
@@ -889,50 +893,95 @@ const SPRITE_TAKT = {
   schneemann: { gehen: 4 },
 };
 
-function spritesLaden() {
-  if (typeof SPRITE_DATEN === 'undefined') return;
+// Fehlt eine Pose, wird die nächstähnliche genommen
+const POSE_ERSATZ = {
+  blinzeln: 'stehen',
+  rennen: 'gehen',
+  gehen: 'stehen',
+  winken: 'stehen',
+  schreck: 'stehen',
+  fallen: 'schreck',
+  frech: 'stehen',
+  werfen: 'frech',
+  sitzen: 'schreck',
+  fliegen: 'stehen',
+};
+
+if (typeof SPRITE_DATEN !== 'undefined')
   for (const name of Object.keys(SPRITE_DATEN.bilder)) {
     const k = name.slice(0, name.lastIndexOf('_'));
     sprites.anzahl[k] = (sprites.anzahl[k] || 0) + 1;
   }
-  if (typeof Image === 'undefined') return;
-  let offen = SPRITE_DATEN.atlanten.length;
-  sprites.bilder = SPRITE_DATEN.atlanten.map((src) => {
-    const img = new Image();
-    img.onload = () => {
-      if (--offen === 0) {
-        sprites.bereit = true;
-        for (const k in figurenBildCache) delete figurenBildCache[k];
-      }
-    };
-    img.src = src;
-    return img;
-  });
+
+// Atlasgruppen einer Jahreszeit: ihre Figuren und (außer im Winter) die schneefreien Requisiten
+const spriteGruppen = (saison) => (saison === 'winter' ? ['winter'] : [saison, 'jahr']);
+const saisonBilderBereit = (saison) => spriteGruppen(saison).every((g) => sprites.gruppen[g] === 'bereit');
+
+// Lädt die Atlanten einer Jahreszeit, falls noch nicht geschehen
+function spritesLaden(saison = 'winter') {
+  for (const g of spriteGruppen(saison)) gruppeLaden(g);
 }
 
-function spritesAktiv() {
-  return (
-    sprites.bereit &&
-    !(typeof daten !== 'undefined' && daten.einstellungen && daten.einstellungen.figuren3d === false)
-  );
+function gruppeLaden(gruppe) {
+  if (typeof SPRITE_DATEN === 'undefined' || typeof Image === 'undefined' || sprites.gruppen[gruppe]) return;
+  sprites.gruppen[gruppe] = 'laedt';
+  let offen = 0;
+  SPRITE_DATEN.atlanten.forEach((a, i) => {
+    if (a.gruppe !== gruppe) return;
+    offen++;
+    const img = new Image();
+    img.onload = () => {
+      img.bereit = true;
+      if (--offen === 0) {
+        sprites.gruppen[gruppe] = 'bereit';
+        sprites.stand++;
+        if (typeof menueBilderNeu === 'function') menueBilderNeu();
+      }
+    };
+    img.src = a.datei;
+    sprites.bilder[i] = img;
+  });
+  if (!offen) sprites.gruppen[gruppe] = 'bereit';
+}
+
+const winter3d = () =>
+  !(typeof daten !== 'undefined' && daten.einstellungen && daten.einstellungen.figuren3d === false);
+
+// Ändert sich, sobald neue Bilder geladen sind oder die Einstellung wechselt (für Zwischenbilder und Caches)
+const spriteStand = () => sprites.stand * 2 + (winter3d() ? 1 : 0);
+
+// Darf dieses Einzelbild gezeichnet werden? (geladen und nicht abgeschaltet)
+function spriteNutzbar(d) {
+  const img = d && sprites.bilder[d[0]];
+  if (!img || !img.bereit) return false;
+  return SPRITE_DATEN.atlanten[d[0]].gruppe !== 'winter' || winter3d();
+}
+
+// Name des Bildes einer Figur in einer Jahreszeit (ohne Pose)
+function spriteFigurName(typ, f) {
+  const saison = f.saison || 'winter';
+  const info = figurInfo(typ, saison);
+  if (saison !== 'winter' && info.sprite) return info.sprite;
+  if (typ === 'geschenk') return 'geschenk' + ((f.variante || 0) % GESCHENK_FARBEN.length);
+  if (typ === 'weihnachtsmann' && f.pose === 'schlitten') return 'schlitten';
+  return typ;
 }
 
 // Sucht das passende Einzelbild für Figur, Pose und Zeitpunkt
-function spriteBild(typ, f) {
-  let figur = typ;
-  let pose = f.pose || 'stehen';
-  if (typ === 'geschenk') {
-    figur = 'geschenk' + ((f.variante || 0) % GESCHENK_FARBEN.length);
-    pose = 'stehen';
-  } else if (typ === 'zeit') pose = 'stehen';
-  else if (typ === 'weihnachtsmann' && pose === 'schlitten') figur = 'schlitten';
+function spriteBild(typ, f, genau = false) {
+  const figur = spriteFigurName(typ, f);
+  let pose = typ === 'geschenk' || typ === 'zeit' ? 'stehen' : f.pose || 'stehen';
   if (pose === 'stehen' && f.blinzeln && sprites.anzahl[figur + '_blinzeln']) pose = 'blinzeln';
   let n = sprites.anzahl[figur + '_' + pose];
-  if (!n) {
-    pose = 'stehen';
-    n = sprites.anzahl[figur + '_stehen'];
-    if (!n) return null;
+  for (let k = 0; !n && !genau && k < 4 && POSE_ERSATZ[pose]; k++) {
+    pose = POSE_ERSATZ[pose];
+    n = sprites.anzahl[figur + '_' + pose];
   }
+  if (!n && !genau && pose !== 'stehen') {
+    pose = 'stehen'; // unbekannte Pose
+    n = sprites.anzahl[figur + '_stehen'];
+  }
+  if (!n) return null;
   let i = 0;
   if (n > 1) {
     const takt = (SPRITE_TAKT[typ] && SPRITE_TAKT[typ][pose]) || SPRITE_TAKT._[pose] || 8;
@@ -942,12 +991,17 @@ function spriteBild(typ, f) {
   return SPRITE_DATEN.bilder[figur + '_' + pose + '_' + i] || null;
 }
 
-function spriteFigur(ctx, typ, f) {
-  if (!spritesAktiv()) return false;
-  const d = spriteBild(typ, f);
-  if (!d) return false;
-  const t = f.t || 0;
+function spriteMalen(ctx, d) {
   const px = SPRITE_DATEN.px;
+  ctx.drawImage(sprites.bilder[d[0]], d[1], d[2], d[3], d[4], -d[5] / px, -d[6] / px, d[3] / px, d[4] / px);
+}
+
+function spriteFigur(ctx, typ, f) {
+  if (typeof SPRITE_DATEN === 'undefined') return false;
+  const d = spriteBild(typ, f);
+  if (!spriteNutzbar(d)) return false;
+  const t = f.t || 0;
+  const saison = f.saison || 'winter';
   if (f.pose === 'fliegen' && typ === 'geschenk') fallschirm(ctx, t, '#e53935');
   if (f.pose === 'fliegen' && typ === 'zeit') fallschirm(ctx, t, '#1e88e5', 20, 44);
   ctx.save();
@@ -962,16 +1016,46 @@ function spriteFigur(ctx, typ, f) {
     ctx.fillRect(-32, -48, 64, 64);
     ctx.globalCompositeOperation = 'source-over';
   }
-  ctx.drawImage(sprites.bilder[d[0]], d[1], d[2], d[3], d[4], -d[5] / px, -d[6] / px, d[3] / px, d[4] / px);
+  spriteMalen(ctx, d);
   ctx.restore();
   if (typ === 'gold') goldGlanz(ctx, t);
   if (typ === 'zeit') funkelstern(ctx, 10 + Math.sin(t * 5) * 2, -30, 3.5);
   if (typ === 'weihnachtsmann' && f.pose === 'sitzen')
     for (let i = 0; i < 3; i++) {
       const a = t * 4 + (i * Math.PI * 2) / 3;
-      funkelstern(ctx, 4 + Math.cos(a) * 16, -82 + Math.sin(a) * 4, 4, '#ffe066');
+      funkelstern(ctx, 4 + Math.cos(a) * 16, saison === 'winter' ? -82 : -70 + Math.sin(a) * 4, 4, '#ffe066');
     }
   return true;
 }
 
-spritesLaden();
+// Getroffen und gelandet (außerhalb des Winters): liegende Figur, halb in Laub, Sand oder Gras
+function zeichneLiegend(ctx, typ, t, saison) {
+  if (typeof SPRITE_DATEN === 'undefined') return false;
+  const d = spriteBild(typ, { pose: 'liegen', saison }, true);
+  if (!spriteNutzbar(d)) return false;
+  ctx.save();
+  ctx.rotate(Math.sin(t * 16) * 0.05 * Math.max(0, 1 - t / 1.4));
+  spriteMalen(ctx, d);
+  ctx.restore();
+  const farben = {
+    ostern: ['#7cc457', '#5aa63c'],
+    fruehling: ['#7cc457', '#5aa63c'],
+    sommer: ['#f3dca4', '#dcbf7c'],
+    herbst: ['#e0782a', '#c94a2a'],
+  }[saison];
+  if (saison === 'sommer') schneeHuegel(ctx, 6, 1, 40, 12, 3, farben);
+  else
+    for (let i = 0; i < 9; i++) {
+      const x = -20 + i * 5.5;
+      ctx.save();
+      ctx.translate(x, 2);
+      ctx.rotate((i % 3) - 1 + 0.3);
+      ell(ctx, 0, -3, saison === 'herbst' ? 7 : 3, saison === 'herbst' ? 3.5 : 8);
+      ctx.fillStyle = farben[i % 2];
+      ctx.fill();
+      ctx.restore();
+    }
+  return true;
+}
+
+spritesLaden('winter');

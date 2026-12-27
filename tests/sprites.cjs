@@ -28,10 +28,12 @@ function webpGroesse(datei) {
   }
   return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
 }
-const groessen = D.atlanten.map((a) => webpGroesse(path.join(dist, a)));
+const groessen = D.atlanten.map((a) => webpGroesse(path.join(dist, a.datei)));
+const GRUPPEN = ['winter', 'ostern', 'fruehling', 'sommer', 'herbst', 'jahr'];
+for (const a of D.atlanten) assert(GRUPPEN.includes(a.gruppe), a.datei + ': unbekannte Gruppe ' + a.gruppe);
 
 const sw = fs.readFileSync(path.join(dist, 'sw.js'), 'utf8');
-for (const a of D.atlanten.concat(['sprites/figuren.js']))
+for (const a of D.atlanten.map((a) => a.datei).concat(['sprites/figuren.js']))
   assert(sw.includes("'" + a + "'"), 'sw.js APP_FILES fehlt: ' + a);
 for (const f of fs.readdirSync(path.join(dist, 'sprites')))
   assert(sw.includes("'sprites/" + f + "'"), 'sw.js APP_FILES fehlt: sprites/' + f);
@@ -83,6 +85,44 @@ const REQUISITEN = [
   'schlittenblau',
 ];
 for (const r of REQUISITEN) assert(D.bilder[r + '_stehen_0'], 'Requisit fehlt: ' + r);
+const gruppe = (name) => D.atlanten[D.bilder[name][0]].gruppe;
+for (const r of REQUISITEN) assert.strictEqual(gruppe(r + '_stehen_0'), 'winter', r + ' gehört zum Winter');
+// Ohne Schnee (für Ostern, Frühling, Sommer, Herbst) in der gemeinsamen Gruppe „jahr“
+for (const r of REQUISITEN.filter((r) => !r.startsWith('schlitten'))
+  .map((r) => r + 'g')
+  .concat([
+    'buschbluete',
+    'laubbaumbluete',
+    'laubbaumsommer',
+    'laubbaumherbst',
+    'kuerbis',
+    'kuerbisgross',
+    'strohballen',
+    'strandkorb',
+    'sandburg',
+  ])) {
+  assert(D.bilder[r + '_stehen_0'], 'Requisit ohne Schnee fehlt: ' + r);
+  assert.strictEqual(gruppe(r + '_stehen_0'), 'jahr', r + ' gehört zur Gruppe jahr');
+}
+for (const name of Object.keys(D.bilder)) {
+  const figur = name.slice(0, name.indexOf('_'));
+  if (
+    [
+      'wichtel',
+      'flink',
+      'flieger',
+      'gold',
+      'muffel',
+      'schneemann',
+      'rentier',
+      'weihnachtsmann',
+      'schlitten',
+      'zeit',
+    ].includes(figur) ||
+    figur.startsWith('geschenk')
+  )
+    assert.strictEqual(gruppe(name), 'winter', name + ' gehört zum Winter');
+}
 
 // Bildwahl im Spielcode: mit geladenen Bildern zeichnet zeichneFigur ein Sprite, ohne sie die Vektorfigur
 const { geraet } = require('./hilfen/geraet.cjs');
@@ -97,8 +137,7 @@ const ergebnis = g.run(
       drawImage(img, sx, sy, sw, sh) { gezeichnet.push([img.src, sx, sy, sw, sh]); } };
     zeichneFigur(c, 'wichtel', { t: 0.3, pose: 'gehen' });
     const vorher = gezeichnet.length;
-    sprites.bereit = true;
-    sprites.bilder = SPRITE_DATEN.atlanten.map((src) => ({ src }));
+    sprites.bilder = SPRITE_DATEN.atlanten.map((a) => ({ src: a.datei, bereit: true }));
     zeichneFigur(c, 'wichtel', { t: 0.3, pose: 'gehen' });
     zeichneFigur(c, 'flieger', { t: 0.3, pose: 'gucken' }); // unbekannte Pose -> stehen
     zeichneFigur(c, 'weihnachtsmann', { t: 1, pose: 'schlitten' });
@@ -118,7 +157,7 @@ assert.strictEqual(ergebnis.nachAus, ergebnis.aus, 'ausgeschaltet: wieder Vektor
 // t = 0.3, Takt 11, 8 Bilder: floor(0.3 * 11 / 2π * 8) = 4
 assert.deepStrictEqual(JSON.stringify(ergebnis.bild), JSON.stringify(D.bilder.wichtel_gehen_4));
 
-const kb = D.atlanten.reduce((s, a) => s + fs.statSync(path.join(dist, a)).size, 0) / 1024;
+const kb = D.atlanten.reduce((s, a) => s + fs.statSync(path.join(dist, a.datei)).size, 0) / 1024;
 console.log(
   'PASS: Sprites – ' +
     Object.keys(D.bilder).length +

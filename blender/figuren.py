@@ -1123,6 +1123,9 @@ REQUISITEN = {
 
 # ------------------------------------------------------------------ Rendern
 
+GRUPPE = {}  # Figur -> Atlasgruppe (Jahreszeit); fehlt sie, gehört die Figur zum Winter
+OHNE_SCHNEE = set()  # Requisiten, bei denen der Schnee ausgeblendet wird
+
 FIGUREN = {
     # Name: (Aufbau, Posen, Pose-Funktion, Bildausschnitt x0, x1, z0, z1)
     'wichtel': (lambda: baue_wichtel('wichtel'), WICHTEL_POSEN, lambda T, po, p: pose_wichtel(T, 'wichtel', po, p), -42, 42, -6, 86),
@@ -1148,8 +1151,22 @@ for _i in range(len(GESCHENK_FARBEN)):
     FIGUREN['geschenk%d' % _i] = (lambda i=_i: baue_geschenk(i), [('stehen', 1)], lambda T, po, p: None, -24, 24, -4, 34)
 
 
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'saisonfiguren.py')).read(), 'saisonfiguren.py', 'exec'))
+
+
+def schnee_ausblenden():
+    schnee = bpy.data.materials.get('toon_' + SCHNEE)
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and schnee and schnee.name in [m.name for m in o.data.materials if m]:
+            o.hide_render = True
+
+
 def rendern():
     global AZIMUT, HOEHE
+    if FIGUR == '--liste':
+        # Alle Namen ausgeben (für alle_rendern.sh): erst Winter, dann die Jahreszeiten, dann Requisiten
+        print('LISTE', ' '.join(list(FIGUREN) + list(REQUISITEN)), flush=True)
+        return
     if FIGUR in REQUISITEN:
         # Requisiten stehen fast frontal in der Landschaft, die Kamera schaut etwas von oben
         aufbau, x0, x1, z0, z1 = REQUISITEN[FIGUR]
@@ -1160,9 +1177,11 @@ def rendern():
         aufbau, posen, setze_pose, x0, x1, z0, z1 = FIGUREN[FIGUR]
     sc, cam = szene_einrichten()
     T = aufbau()
+    if FIGUR in OHNE_SCHNEE:
+        schnee_ausblenden()
     kamera_setzen(sc, cam, x0, x1, z0, z1)
     bpy.context.view_layer.update()
-    meta = {'figur': FIGUR, 'pxProEinheit': PX, 'bilder': {}}
+    meta = {'figur': FIGUR, 'pxProEinheit': PX, 'gruppe': GRUPPE.get(FIGUR, 'winter'), 'bilder': {}}
     for pose, n in posen:
         if NUR_POSE and pose != NUR_POSE:
             continue
