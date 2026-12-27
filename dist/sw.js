@@ -11,7 +11,7 @@
  * (tests/offline-modus.cjs prüft das gegen index.html).
  */
 const CACHE_PREFIX = 'wichteljagd-';
-const CACHE = CACHE_PREFIX + 'offline-v1';
+const CACHE = CACHE_PREFIX + 'offline-v2';
 
 const APP_FILES = [
   './',
@@ -34,6 +34,9 @@ const APP_FILES = [
   'js/11-menue.js',
   'js/12-installation.js',
   'js/13-start.js',
+  'sprites/figuren.js',
+  'sprites/figuren-0.webp',
+  'sprites/figuren-1.webp',
 ];
 
 const appUrl = (file) => new URL(file, self.location).href;

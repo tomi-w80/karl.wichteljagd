@@ -231,19 +231,21 @@ function zeichneWichtel(ctx, f, typ) {
     zipfelmuetze(ctx, 0, kopfY - 8, 23, 30, schwung, F.hut, F.hutDunkel);
   }
   ctx.restore();
-  if (typ === 'gold') {
-    // Glanz
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = rgrad(ctx, 0, -34, 4, 46, [
-      [0, 'rgba(255,230,120,0.45)'],
-      [1, 'rgba(255,200,50,0)'],
-    ]);
-    ctx.fillRect(-46, -80, 92, 92);
-    ctx.globalCompositeOperation = 'source-over';
-    for (let i = 0; i < 3; i++) {
-      const a = t * 2 + i * 2.1;
-      funkelstern(ctx, Math.cos(a) * 22, -36 + Math.sin(a * 1.3) * 26, 3 + Math.sin(t * 6 + i) * 1.5);
-    }
+  if (typ === 'gold') goldGlanz(ctx, t);
+}
+
+// Glanz und Funkeln um den goldenen Wichtel
+function goldGlanz(ctx, t) {
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = rgrad(ctx, 0, -34, 4, 46, [
+    [0, 'rgba(255,230,120,0.45)'],
+    [1, 'rgba(255,200,50,0)'],
+  ]);
+  ctx.fillRect(-46, -80, 92, 92);
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 3; i++) {
+    const a = t * 2 + i * 2.1;
+    funkelstern(ctx, Math.cos(a) * 22, -36 + Math.sin(a * 1.3) * 26, 3 + Math.sin(t * 6 + i) * 1.5);
   }
 }
 
@@ -798,6 +800,7 @@ function zeichneZeit(ctx, f) {
 
 // Zeichnet eine Figur am Fußpunkt (0, 0) in Blickrichtung rechts
 function zeichneFigur(ctx, typ, f) {
+  if (spriteFigur(ctx, typ, f)) return;
   switch (typ) {
     case 'wichtel':
     case 'flink':
@@ -850,7 +853,7 @@ function zeichneImSchnee(ctx, typ, t) {
 // Kleines Bild einer Figur (für Anleitung und Erfolge)
 const figurenBildCache = {};
 function figurenBild(typ, groesse = 64) {
-  const k = typ + groesse;
+  const k = typ + groesse + (spritesAktiv() ? '3d' : '');
   if (figurenBildCache[k]) return figurenBildCache[k];
   const c = document.createElement('canvas');
   c.width = c.height = groesse * 2;
@@ -865,5 +868,110 @@ function figurenBild(typ, groesse = 64) {
     t: 0.4,
     pose: typ === 'geschenk' || typ === 'zeit' ? 'stehen' : typ === 'muffel' ? 'frech' : 'stehen',
   });
-  return (figurenBildCache[k] = c.toDataURL ? c.toDataURL() : '');
+  const url = c.toDataURL ? c.toDataURL() : '';
+  // Solange die Blender-Bilder noch laden, nicht merken (sonst bliebe die Vektorgrafik hängen)
+  if (sprites.bereit || typeof SPRITE_DATEN === 'undefined') figurenBildCache[k] = url;
+  return url;
 }
+
+/* ------------------------------------------------------------------ Blender-Figuren
+ * Die Figuren gibt es zusätzlich als in Blender gerenderte Bilder (blender/README.md).
+ * SPRITE_DATEN kommt aus sprites/figuren.js. Fehlen die Bilder oder sind sie noch nicht geladen,
+ * oder ist „3D-Figuren“ in den Einstellungen aus, zeichnet das Spiel die Vektorfiguren oben.
+ */
+const sprites = { bereit: false, bilder: [], anzahl: {} };
+
+// Wie schnell die Bilder einer Bewegung wechseln (wie die Vektoranimation: ein Zyklus = 2π / Takt Sekunden)
+const SPRITE_TAKT = {
+  _: { gehen: 11, rennen: 18, winken: 12, fallen: 20, fliegen: 8, frech: 6, werfen: 10, schlitten: 6 },
+  rentier: { gehen: 10, rennen: 16, fliegen: 8 },
+  weihnachtsmann: { gehen: 7 },
+  schneemann: { gehen: 4 },
+};
+
+function spritesLaden() {
+  if (typeof SPRITE_DATEN === 'undefined') return;
+  for (const name of Object.keys(SPRITE_DATEN.bilder)) {
+    const k = name.slice(0, name.lastIndexOf('_'));
+    sprites.anzahl[k] = (sprites.anzahl[k] || 0) + 1;
+  }
+  if (typeof Image === 'undefined') return;
+  let offen = SPRITE_DATEN.atlanten.length;
+  sprites.bilder = SPRITE_DATEN.atlanten.map((src) => {
+    const img = new Image();
+    img.onload = () => {
+      if (--offen === 0) {
+        sprites.bereit = true;
+        for (const k in figurenBildCache) delete figurenBildCache[k];
+      }
+    };
+    img.src = src;
+    return img;
+  });
+}
+
+function spritesAktiv() {
+  return (
+    sprites.bereit &&
+    !(typeof daten !== 'undefined' && daten.einstellungen && daten.einstellungen.figuren3d === false)
+  );
+}
+
+// Sucht das passende Einzelbild für Figur, Pose und Zeitpunkt
+function spriteBild(typ, f) {
+  let figur = typ;
+  let pose = f.pose || 'stehen';
+  if (typ === 'geschenk') {
+    figur = 'geschenk' + ((f.variante || 0) % GESCHENK_FARBEN.length);
+    pose = 'stehen';
+  } else if (typ === 'zeit') pose = 'stehen';
+  else if (typ === 'weihnachtsmann' && pose === 'schlitten') figur = 'schlitten';
+  if (pose === 'stehen' && f.blinzeln && sprites.anzahl[figur + '_blinzeln']) pose = 'blinzeln';
+  let n = sprites.anzahl[figur + '_' + pose];
+  if (!n) {
+    pose = 'stehen';
+    n = sprites.anzahl[figur + '_stehen'];
+    if (!n) return null;
+  }
+  let i = 0;
+  if (n > 1) {
+    const takt = (SPRITE_TAKT[typ] && SPRITE_TAKT[typ][pose]) || SPRITE_TAKT._[pose] || 8;
+    i = Math.floor((((f.t || 0) * takt) / (Math.PI * 2)) * n) % n;
+    if (i < 0) i += n;
+  }
+  return SPRITE_DATEN.bilder[figur + '_' + pose + '_' + i] || null;
+}
+
+function spriteFigur(ctx, typ, f) {
+  if (!spritesAktiv()) return false;
+  const d = spriteBild(typ, f);
+  if (!d) return false;
+  const t = f.t || 0;
+  const px = SPRITE_DATEN.px;
+  if (f.pose === 'fliegen' && typ === 'geschenk') fallschirm(ctx, t, '#e53935');
+  if (f.pose === 'fliegen' && typ === 'zeit') fallschirm(ctx, t, '#1e88e5', 20, 44);
+  ctx.save();
+  if (typ === 'geschenk' && f.pose !== 'fliegen') ctx.translate(0, -Math.abs(Math.sin(t * 3)) * 2);
+  if (typ === 'schneemann' && f.pose === 'gehen') ctx.translate(0, -Math.abs(Math.sin(t * 4)) * 5);
+  if (typ === 'zeit') {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = rgrad(ctx, 0, -16, 2, 32, [
+      [0, 'rgba(255,230,140,0.6)'],
+      [1, 'rgba(255,200,60,0)'],
+    ]);
+    ctx.fillRect(-32, -48, 64, 64);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.drawImage(sprites.bilder[d[0]], d[1], d[2], d[3], d[4], -d[5] / px, -d[6] / px, d[3] / px, d[4] / px);
+  ctx.restore();
+  if (typ === 'gold') goldGlanz(ctx, t);
+  if (typ === 'zeit') funkelstern(ctx, 10 + Math.sin(t * 5) * 2, -30, 3.5);
+  if (typ === 'weihnachtsmann' && f.pose === 'sitzen')
+    for (let i = 0; i < 3; i++) {
+      const a = t * 4 + (i * Math.PI * 2) / 3;
+      funkelstern(ctx, 4 + Math.cos(a) * 16, -82 + Math.sin(a) * 4, 4, '#ffe066');
+    }
+  return true;
+}
+
+spritesLaden();

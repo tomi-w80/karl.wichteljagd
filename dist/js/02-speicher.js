@@ -13,6 +13,7 @@ function standardDaten() {
       schnee: 'normal', // wenig | normal | viel
       vibration: true,
       nachladenLinks: false, // Nachladeknopf auf Touchgeräten links statt rechts
+      figuren3d: true, // in Blender gerenderte Figuren statt der gezeichneten Vektorfiguren
     },
     name: '',
     letzteWahl: { szene: 'dorf', stufe: 'normal' },

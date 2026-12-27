@@ -21,8 +21,9 @@ als Progressive Web App (PWA) installieren. Nach dem ersten Aufruf läuft es auc
 - **Versteckte Überraschungen:** Glocken läuten, Weihnachtsbäume zum Leuchten bringen, geheime Geschenke,
   Wichtel aus Schornsteinen locken, versteckte Bonuspunkte.
 - **Erfolge, Bestenliste** (je Modus und Schwierigkeit) und **Einstellungen** (Lautstärke, Schneefall, Vibration …).
-- **Grafik und Klang:** eigene Comic-Grafiken, als Vektorzeichnungen im Code; eigene Musik und Geräusche, die
-  der Browser zur Laufzeit erzeugt (Web Audio). Es gibt keine Bild- oder Tondateien außer den App-Icons.
+- **Grafik und Klang:** Figuren und viele Requisiten als 3D-Modelle, in Blender im Comic-Look gerendert
+  (`blender/`, abschaltbar in den Einstellungen); Landschaften und Häuser als Vektorzeichnungen im Code. Eigene
+  Musik und Geräusche, die der Browser zur Laufzeit erzeugt (Web Audio), es gibt keine Tondateien.
 
 ## Lokal starten
 

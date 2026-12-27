@@ -954,8 +954,12 @@ function neueLeinwand(w, h, rs) {
 
 // Ebenen und Requisiten in Auflösung rs vorzeichnen (bei Größenänderung erneut)
 function szeneVorzeichnen(szene, rs) {
-  if (szene.bilder && Math.abs(szene.rs - rs) < 0.05) return;
+  // Neu zeichnen bei anderer Auflösung oder wenn die Blender-Bilder inzwischen geladen bzw. umgeschaltet sind
+  const mit3d = typeof spritesAktiv === 'function' && spritesAktiv();
+  if (szene.bilder && Math.abs(szene.rs - rs) < 0.05 && szene.mit3d === mit3d) return;
+  if (szene.bilder && szene.mit3d !== mit3d) for (const p of szene.requisiten) p.maske = null;
   szene.rs = rs;
+  szene.mit3d = mit3d;
   const bilder = {};
   for (const art of ['himmel', 'fern', 'mitte', 'boden']) {
     const w = ebenenBreite(art);
@@ -1204,7 +1208,8 @@ function zeichneGeheimnis(ctx, g, t, zustand) {
 // Kleines Vorschaubild eines Schauplatzes (Menü)
 const vorschauCache = {};
 function szenenVorschau(id, breite = 240) {
-  if (vorschauCache[id]) return vorschauCache[id];
+  const k = id + (typeof spritesAktiv === 'function' && spritesAktiv() ? '-3d' : '');
+  if (vorschauCache[k]) return vorschauCache[k];
   const sz = baueSzene(id);
   const hoehe = Math.round(breite * 0.5);
   const s = hoehe / H;
@@ -1232,5 +1237,9 @@ function szenenVorschau(id, breite = 240) {
     p.zeichne(ctx);
     ctx.restore();
   }
-  return (vorschauCache[id] = c.toDataURL('image/jpeg', 0.82));
+  const url = c.toDataURL('image/jpeg', 0.82);
+  // Solange die Blender-Bilder noch laden, nicht merken
+  if (typeof sprites === 'undefined' || sprites.bereit || typeof SPRITE_DATEN === 'undefined')
+    vorschauCache[k] = url;
+  return url;
 }

@@ -295,6 +295,20 @@ function zeichneEffekt(ctx, e, t, zx, zy) {
 
 // ---------------------------------------------------------------- Requisiten
 
+// Requisit als in Blender gerendertes Bild zeichnen (sx, sy: Streckung gegenüber dem Blender-Modell).
+// Gibt false zurück, wenn die Bilder fehlen oder ausgeschaltet sind; dann zeichnet das Requisit sich selbst.
+function requisitBild(ctx, name, sx = 1, sy = sx) {
+  if (typeof spritesAktiv !== 'function' || !spritesAktiv()) return false;
+  const d = SPRITE_DATEN.bilder[name + '_stehen_0'];
+  if (!d) return false;
+  const px = SPRITE_DATEN.px;
+  ctx.save();
+  ctx.scale(sx, sy);
+  ctx.drawImage(sprites.bilder[d[0]], d[1], d[2], d[3], d[4], -d[5] / px, -d[6] / px, d[3] / px, d[4] / px);
+  ctx.restore();
+  return true;
+}
+
 function requisit(art, links, oben, breite, hoehe, zeichne, extra = {}) {
   return Object.assign(
     { art, links, oben, breite, hoehe, zeichne, deckung: null, kamine: [], fenster: [], effekte: [] },
@@ -571,6 +585,7 @@ function propTanne(o = {}) {
   const stufen = o.stufen || 4;
   const gruen = o.farbe || '#1f5a3e';
   const zeichne = (ctx) => {
+    if (!o.deko && requisitBild(ctx, stufen >= 5 ? 'tanne5' : 'tanne4', b / 84, h / 150)) return;
     rr(ctx, -b * 0.07, -h * 0.16, b * 0.14, h * 0.17, 2);
     fuell(ctx, '#5b3a26', 1.8);
     for (let i = 0; i < stufen; i++) {
@@ -715,6 +730,7 @@ function propBusch(o = {}) {
     h = o.h || 44,
     seed = o.seed || 1;
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, o.beeren ? 'buschbeeren' : 'busch', b / 70, h / 44)) return;
     const n = 4;
     for (let i = 0; i < n; i++) {
       const x = -b / 2 + b * (0.18 + (i / (n - 1)) * 0.64);
@@ -802,6 +818,7 @@ function propStein(o = {}) {
   const b = o.b || 60,
     h = o.h || 36;
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, 'stein', b / 62, h / 36)) return;
     ctx.beginPath();
     ctx.moveTo(-b / 2, 0);
     ctx.quadraticCurveTo(-b / 2, -h, -b * 0.1, -h);
@@ -826,6 +843,7 @@ function propStumpf(o = {}) {
   const b = o.b || 36,
     h = o.h || 30;
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, 'stumpf', b / 40, h / 30)) return;
     ctx.beginPath();
     ctx.moveTo(-b / 2 - 4, 0);
     ctx.lineTo(-b / 2, -h);
@@ -845,6 +863,7 @@ function propBaumstamm(o = {}) {
   const l = o.l || 120,
     r = o.r || 18;
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, 'baumstamm', l / 120, r / 18)) return;
     rr(ctx, -l / 2, -r * 2, l, r * 2, r);
     fuell(ctx, '#7a4e2c', 2);
     ctx.strokeStyle = 'rgba(0,0,0,0.25)';
@@ -864,6 +883,7 @@ function propBaumstamm(o = {}) {
 
 function propBrunnen() {
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, 'brunnen')) return;
     rr(ctx, -34, -40, 68, 40, 6);
     fuell(ctx, '#9aa0ad', 2);
     ctx.fillStyle = 'rgba(0,0,0,0.12)';
@@ -888,6 +908,7 @@ function propBrunnen() {
 
 function propSchlitten(o = {}) {
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, o.farbe === '#1565c0' ? 'schlittenblau' : 'schlittenrot')) return;
     ctx.beginPath();
     ctx.moveTo(-50, -4);
     ctx.lineTo(40, -4);
@@ -908,6 +929,7 @@ function propSchlitten(o = {}) {
 
 function propBank() {
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, 'bank')) return;
     for (const x of [-40, 34]) {
       rr(ctx, x, -24, 6, 24, 1);
       fuell(ctx, '#3a3a44', 1.4);
@@ -926,6 +948,7 @@ function propBank() {
 
 function propKisten() {
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, 'kisten')) return;
     const kiste = (x, y, s) => {
       rr(ctx, x - s / 2, y - s, s, s, 2);
       fuell(ctx, '#a0703f', 1.8);
@@ -948,6 +971,7 @@ function propKisten() {
 
 function propFass() {
   const zeichne = (ctx) => {
+    if (requisitBild(ctx, 'fass')) return;
     ctx.beginPath();
     ctx.moveTo(-18, 0);
     ctx.quadraticCurveTo(-26, -24, -18, -48);

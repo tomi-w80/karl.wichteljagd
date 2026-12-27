@@ -380,6 +380,7 @@ function zeigeEinstellungen() {
         )
         .join('') +
       '</select></label>' +
+      schalter('figuren3d', '🧝 3D-Grafik für Figuren und Requisiten') +
       schalter('vibration', '📳 Vibration bei Treffern (Handy)') +
       schalter('nachladenLinks', '✋ Nachladeknopf links (Touch)') +
       '<label class="zeile"><span>👤 Name für die Bestenliste</span><input maxlength="16" data-einstellung="name" value="' +
@@ -410,6 +411,7 @@ function einstellungAendern(el) {
   klangLautstaerke();
   if (feld === 'umgebung' && daten.einstellungen.umgebung && spiel.szene) umgebungStart(spiel.szene.umgebung);
   if (feld === 'schnee') flockenAnlegen();
+  if (feld === 'figuren3d' && spiel.szene) szeneVorzeichnen(spiel.szene, spiel.rs);
   if (feld === 'effekte') sfx.klick();
 }
 
