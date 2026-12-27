@@ -35,6 +35,16 @@ const FIGUR_HOEHE = {
   zeit: 30,
 };
 
+// Höhe und Trefferbox ([Versatz x, halbe Breite, Höhe]) richten sich nach der Figur der Jahreszeit
+function trefferBox(typ) {
+  const info = SAISONS[aktuelleSaison()].figuren[typ];
+  return (info && info.box) || TREFFERBOX[typ];
+}
+function figurHoehe(typ) {
+  const info = SAISONS[aktuelleSaison()].figuren[typ];
+  return info && info.box ? Math.round(info.box[2] * 0.96) : FIGUR_HOEHE[typ];
+}
+
 const istWichtel = (typ) => !!(FIGUREN[typ] && FIGUREN[typ].wichtel);
 
 function neueFigur(typ, verhalten, werte) {
@@ -171,7 +181,7 @@ function figurErscheinen(r, runde, stufe, vorgabe) {
         clip = { x0: f.x0, y0: f.y0, x1: f.x1, y1: f.y1 };
         dir = r() < 0.5 ? -1 : 1;
         art = 'oben';
-        spot = { art: 'oben', y, tief: FIGUR_HOEHE[typ] * s, hoch: 0, sortY: f.prop.y + 0.4 };
+        spot = { art: 'oben', y, tief: figurHoehe(typ) * s, hoch: 0, sortY: f.prop.y + 0.4 };
       } else {
         const v = naechsteVon(sz.verstecke, wx, r);
         if (!v) return [];
@@ -185,7 +195,7 @@ function figurErscheinen(r, runde, stufe, vorgabe) {
         } else {
           x = v.x;
           dir = r() < 0.5 ? -1 : 1;
-          const hoeheFigur = FIGUR_HOEHE[typ] * s;
+          const hoeheFigur = figurHoehe(typ) * s;
           const hoch = -Math.max(0, v.deck - hoeheFigur * 0.45);
           clip = { x0: -1e5, y0: -1e5, x1: 1e5, y1: v.prop.y + 2 };
           spot = { art: 'oben', tief: hoeheFigur + 4, hoch, sortY: v.prop.y - 1 };
@@ -308,7 +318,7 @@ function figurErscheinen(r, runde, stufe, vorgabe) {
             dir: r() < 0.5 ? -1 : 1,
             sortY: y,
             phase: 'raus',
-            versatz: FIGUR_HOEHE[typ] * s,
+            versatz: figurHoehe(typ) * s,
             clip: { x0: -1e5, y0: -1e5, x1: 1e5, y1: y + 3 },
             sicht: zw(4, 6.5, r) * stufe.sicht,
             pose: 'stehen',
@@ -324,7 +334,7 @@ function figurErscheinen(r, runde, stufe, vorgabe) {
 
 function kaminFigur(typ, k, basis, stufe, r) {
   const s = k.s * 0.78;
-  const hoehe = FIGUR_HOEHE[typ] * s;
+  const hoehe = figurHoehe(typ) * s;
   let clip, y, hoch;
   if (k.ofen) {
     clip = { x0: k.ofen.x0, y0: k.ofen.y0, x1: k.ofen.x1, y1: k.ofen.y1 };
@@ -379,7 +389,8 @@ function waehleVerhalten(typ, r, stufe, sz) {
     case 'rentier':
       return gewichteteWahl({ laufen: 3, rennen: 1 }, r);
     case 'weihnachtsmann':
-      return sz.innen ? 'laufen' : gewichteteWahl({ laufen: 2, schlitten: 1.6 }, r);
+      // Der Schlitten fliegt nur im Winter
+      return sz.innen || sz.saison !== 'winter' ? 'laufen' : gewichteteWahl({ laufen: 2, schlitten: 1.6 }, r);
     case 'geschenk':
     case 'zeit':
       return 'fallschirm';
@@ -391,7 +402,7 @@ function waehleVerhalten(typ, r, stufe, sz) {
 
 // Steht die Figur vollständig hinter einem hohen Requisit?
 function versteckendesRequisit(f) {
-  const halb = (TREFFERBOX[f.typ] || TREFFERBOX.wichtel)[1] * f.s;
+  const halb = (trefferBox(f.typ) || TREFFERBOX.wichtel)[1] * f.s;
   for (const p of spiel.szene.requisiten) {
     if (p.deckung !== 'hoch' || p.y <= f.y + 4) continue;
     const koerper = ((p.breite - 40) / 2) * p.s * 0.7;
@@ -488,7 +499,7 @@ function figurBewegen(f, dt, kontext) {
       break;
     }
     case 'auftauchen': {
-      const hoehe = FIGUR_HOEHE[f.typ] * f.s;
+      const hoehe = figurHoehe(f.typ) * f.s;
       if (f.phase === 'raus') {
         f.versatz = lerp(hoehe, 0, glatt(clamp(f.phaseT / 0.7, 0, 1)));
         if (f.phaseT >= 0.7) setzePhase(f, 'warten');
@@ -519,10 +530,10 @@ function figurTrifft(f, x, y, zugabe = 0) {
   if (f.getroffen || f.weg) return false;
   if (f.verhalten === 'fallschirm' || f.verhalten === 'gucken' || f.verhalten === 'auftauchen') {
     // Noch fast vollständig versteckt? Dann zählt es nicht.
-    if (f.versatz > FIGUR_HOEHE[f.typ] * f.s * 0.82) return false;
+    if (f.versatz > figurHoehe(f.typ) * f.s * 0.82) return false;
   }
   if (f.clip && (x < f.clip.x0 || x > f.clip.x1 || y < f.clip.y0 || y > f.clip.y1)) return false;
-  const box = f.pose === 'schlitten' ? TREFFERBOX.schlitten : TREFFERBOX[f.typ];
+  const box = f.pose === 'schlitten' ? TREFFERBOX.schlitten : trefferBox(f.typ);
   const s = f.s;
   const mx = f.x + box[0] * s * f.dir;
   const fussY = f.y + f.versatz;
@@ -561,7 +572,14 @@ function figurReagiert(f) {
       f.pose = f.reaktion === 'flucht' ? 'schreck' : 'fallen';
       break;
     case 'schneemann':
-      f.reaktion = 'kaputt';
+      // Der Schneemann zerfällt; Küken, Schnecke, Gummiente und Vogelscheuche machen sich davon
+      if (spiel.szene && spiel.szene.saison !== 'winter') {
+        f.reaktion = 'flucht';
+        f.pose = 'schreck';
+        f.vy = -140;
+        f.dir = Math.random() < 0.5 ? -1 : 1;
+        f.vx = f.dir * 220 * f.s;
+      } else f.reaktion = 'kaputt';
       break;
     case 'rentier':
       f.reaktion = f.verhalten === 'fliegen' ? 'weiterfliegen' : 'flucht';
@@ -628,7 +646,7 @@ function reaktionBewegen(f, dt) {
       break;
     case 'abtauchen':
       f.versatz += 260 * dt;
-      if (f.versatz > FIGUR_HOEHE[f.typ] * f.s + 10) f.weg = true;
+      if (f.versatz > figurHoehe(f.typ) * f.s + 10) f.weg = true;
       break;
     case 'kaputt':
       if (f.reaktionT > 1.4) f.alpha = Math.max(0, 1 - (f.reaktionT - 1.4) / 0.5);
@@ -682,8 +700,10 @@ function figurZeichnen(ctx, f) {
     ctx.restore();
   }
   ctx.scale(f.s * f.dir, f.s);
+  const saison = aktuelleSaison();
   if (f.getroffen && f.reaktion === 'sturz' && f.liegt) {
-    zeichneImSchnee(ctx, f.typ, f.liegtT);
+    if (saison === 'winter' || !zeichneLiegend(ctx, f.typ, f.liegtT, saison))
+      zeichneImSchnee(ctx, f.typ, f.liegtT);
   } else if (f.getroffen && f.reaktion === 'kaputt') {
     zeichneSchneemannKaputt(ctx, f.reaktionT);
   } else {
@@ -697,6 +717,7 @@ function figurZeichnen(ctx, f) {
       pose: f.pose,
       blinzeln: f.blinzelT < 0,
       variante: f.variante,
+      saison,
     });
     if (f.russig && f.verhalten === 'gucken') {
       // etwas Ruß im Gesicht

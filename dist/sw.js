@@ -11,7 +11,7 @@
  * (tests/offline-modus.cjs prüft das gegen index.html).
  */
 const CACHE_PREFIX = 'wichteljagd-';
-const CACHE = CACHE_PREFIX + 'offline-v1';
+const CACHE = CACHE_PREFIX + 'offline-v3';
 
 const APP_FILES = [
   './',
@@ -27,6 +27,7 @@ const APP_FILES = [
   'js/04-zeichnen.js',
   'js/05-figuren-grafik.js',
   'js/06-szenen.js',
+  'js/06-szenen-jahreszeiten.js',
   'js/07-figuren.js',
   'js/08-spiel.js',
   'js/09-modi-und-missionen.js',
@@ -34,6 +35,16 @@ const APP_FILES = [
   'js/11-menue.js',
   'js/12-installation.js',
   'js/13-start.js',
+  'sprites/figuren.js',
+  'sprites/figuren-fruehling-0.webp',
+  'sprites/figuren-fruehling-1.webp',
+  'sprites/figuren-herbst-0.webp',
+  'sprites/figuren-jahr-0.webp',
+  'sprites/figuren-ostern-0.webp',
+  'sprites/figuren-ostern-1.webp',
+  'sprites/figuren-sommer-0.webp',
+  'sprites/figuren-winter-0.webp',
+  'sprites/figuren-winter-1.webp',
 ];
 
 const appUrl = (file) => new URL(file, self.location).href;

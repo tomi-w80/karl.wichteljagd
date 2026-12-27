@@ -10,7 +10,23 @@ const IMPRESSUM = {
   kontakt: '',
 };
 
-let vorbereitung = { modus: 'klassisch', szene: 'dorf', stufe: 'normal', namen: ['', ''] };
+let vorbereitung = { modus: 'klassisch', szene: 'dorf', stufe: 'normal', namen: ['', ''], saison: 'winter' };
+let anleitungSaison = null;
+let missionenSaison = null;
+
+// Reiter zur Auswahl der Jahreszeit
+function saisonReiter(aktion, gewaehlt) {
+  return (
+    '<div class="segmente saisons">' +
+    SAISON_REIHENFOLGE.map((s) =>
+      knopf(SAISONS[s].symbol + ' ' + SAISONS[s].name, aktion, {
+        wert: s,
+        klasse: 'segment' + (s === gewaehlt ? ' gewaehlt' : ''),
+      }),
+    ).join('') +
+    '</div>'
+  );
+}
 let letzterBildschirm = 'hauptmenue';
 
 const ui = () => document.getElementById('ui');
@@ -37,6 +53,14 @@ function bildschirm(inhalt, klasse = '') {
   el.scrollTop = 0;
   const t = el.querySelector('.tafel');
   if (t) t.scrollTop = 0;
+}
+
+// Sind Blender-Bilder fertig geladen, Bildschirme mit Figuren- oder Vorschaubildern neu zeichnen
+function menueBilderNeu() {
+  const el = ui();
+  if (!el || spiel.zustand !== 'menue') return;
+  if (el.querySelector('table.figuren')) zeigeAnleitung();
+  else if (el.querySelector('button.ort')) zeichneVorbereitung();
 }
 
 function uiVerbergen() {
@@ -66,7 +90,7 @@ function zeigeHauptmenue() {
   musikStart('menue');
   bildschirm(
     '<h1 class="titel"><span>Wichtel</span><span>jagd</span></h1>' +
-      '<p class="untertitel">Die große Schneeballjagd im Weihnachtsland</p>' +
+      '<p class="untertitel">Die große Schneeballjagd – zu Weihnachten und das ganze Jahr</p>' +
       '<nav class="menue">' +
       knopf('❄ Spielen', 'vorbereiten', { wert: 'klassisch', klasse: 'gross haupt' }) +
       knopf('🎄 Spielmodi', 'zeige', { wert: 'modi' }) +
@@ -90,6 +114,11 @@ function zeigeHauptmenue() {
 function zeigeVorbereitung(modus) {
   vorbereitung.modus = modus;
   vorbereitung.szene = daten.letzteWahl.szene || 'dorf';
+  vorbereitung.saison = String(vorbereitung.szene).startsWith('zufall-')
+    ? vorbereitung.szene.split('-')[1]
+    : vorbereitung.szene === 'zufall'
+      ? saisonHeute()
+      : saisonVon(vorbereitung.szene);
   vorbereitung.stufe = daten.letzteWahl.stufe || 'normal';
   if (modus === 'missionen') return zeigeMissionen();
   zeichneVorbereitung();
@@ -97,22 +126,29 @@ function zeigeVorbereitung(modus) {
 
 function zeichneVorbereitung() {
   const m = MODI[vorbereitung.modus];
-  const karten = SCHAUPLAETZE.map(
-    (s) =>
-      '<button class="ort' +
-      (vorbereitung.szene === s.id ? ' gewaehlt' : '') +
-      '" data-aktion="waehleSzene" data-wert="' +
-      s.id +
-      '"><img alt="" src="' +
-      szenenVorschau(s.id) +
-      '"><span>' +
-      esc(s.name) +
-      '</span></button>',
-  ).join('');
+  const zufallWert = 'zufall-' + vorbereitung.saison;
+  const karten = schauplaetzeDer(vorbereitung.saison)
+    .map(
+      (s) =>
+        '<button class="ort' +
+        (vorbereitung.szene === s.id ? ' gewaehlt' : '') +
+        '" data-aktion="waehleSzene" data-wert="' +
+        s.id +
+        '"><img alt="" src="' +
+        szenenVorschau(s.id) +
+        '"><span>' +
+        esc(s.name) +
+        '</span></button>',
+    )
+    .join('');
   const zufallKarte =
     '<button class="ort zufall' +
-    (vorbereitung.szene === 'zufall' ? ' gewaehlt' : '') +
-    '" data-aktion="waehleSzene" data-wert="zufall"><div class="zufallsbild">🎲</div><span>Zufällig</span></button>';
+    (vorbereitung.szene === zufallWert ? ' gewaehlt' : '') +
+    '" data-aktion="waehleSzene" data-wert="' +
+    zufallWert +
+    '"><div class="zufallsbild">🎲</div><span>Zufällig (' +
+    esc(SAISONS[vorbereitung.saison].name) +
+    ')</span></button>';
   const stufen = STUFEN.map((s) =>
     knopf(SCHWIERIGKEITEN[s].name, 'waehleStufe', {
       wert: s,
@@ -143,7 +179,9 @@ function zeichneVorbereitung() {
       '<p class="hinweis">' +
       esc(m.text) +
       '</p>' +
-      '<h3>Schauplatz</h3><div class="orte">' +
+      '<h3>Jahreszeit und Schauplatz</h3>' +
+      saisonReiter('waehleSaison', vorbereitung.saison) +
+      '<div class="orte">' +
       karten +
       zufallKarte +
       '</div>' +
@@ -199,43 +237,52 @@ function sterneHtml(n) {
 }
 
 function zeigeMissionen() {
-  const fertig = MISSIONEN.filter((m) => daten.missionen[m.id]).length;
+  const saison = missionenSaison || aktuelleSaison();
+  const liste = MISSIONEN.map((m, i) => [m, i]).filter(([m]) => missionSaison(m) === saison);
+  const fertig = liste.filter(([m]) => daten.missionen[m.id]).length;
+  let nr = 0;
   bildschirm(
-    kopf('📜 Weihnachtsmissionen', 'modi') +
-      '<p class="hinweis">' +
+    kopf('📜 Missionen', 'modi') +
+      saisonReiter('missionenSaison', saison) +
+      '<h3>' +
+      esc(SAISONS[saison].missionen) +
+      '</h3><p class="hinweis">' +
       fertig +
       ' von ' +
-      MISSIONEN.length +
+      liste.length +
       ' Missionen erfüllt. Erfülle eine Mission, um die nächste freizuschalten. Je schneller, desto mehr Sterne.</p>' +
       '<div class="missionen">' +
-      MISSIONEN.map((m, i) => {
-        const offen = missionFreigeschaltet(i);
-        const sterne = daten.missionen[m.id] || 0;
-        return (
-          '<button class="mission' +
-          (offen ? '' : ' gesperrt') +
-          (sterne ? ' erledigt' : '') +
-          '" data-aktion="mission" data-wert="' +
-          m.id +
-          '"' +
-          (offen ? '' : ' disabled') +
-          '><span class="nr">' +
-          (offen ? i + 1 : '🔒') +
-          '</span><div><b>' +
-          esc(m.name) +
-          '</b><small>' +
-          esc(schauplatz(m.szene).name) +
-          ' · ' +
-          SCHWIERIGKEITEN[m.stufe].name +
-          ' · ' +
-          m.dauer +
-          ' s</small><ul>' +
-          m.ziele.map((z) => '<li>' + esc(zielText(z)) + '</li>').join('') +
-          '</ul></div>' +
-          sterneHtml(sterne) +
-          '</button>'
-        );
-      }).join('') +
+      liste
+        .map(([m, i]) => {
+          nr++;
+          const offen = missionFreigeschaltet(i);
+          const sterne = daten.missionen[m.id] || 0;
+          return (
+            '<button class="mission' +
+            (offen ? '' : ' gesperrt') +
+            (sterne ? ' erledigt' : '') +
+            '" data-aktion="mission" data-wert="' +
+            m.id +
+            '"' +
+            (offen ? '' : ' disabled') +
+            '><span class="nr">' +
+            (offen ? nr : '🔒') +
+            '</span><div><b>' +
+            esc(m.name) +
+            '</b><small>' +
+            esc(schauplatz(m.szene).name) +
+            ' · ' +
+            SCHWIERIGKEITEN[m.stufe].name +
+            ' · ' +
+            m.dauer +
+            ' s</small><ul>' +
+            m.ziele.map((z) => '<li>' + esc(zielText(z, saison)) + '</li>').join('') +
+            '</ul></div>' +
+            sterneHtml(sterne) +
+            '</button>'
+          );
+        })
+        .join('') +
       '</div>',
   );
 }
@@ -380,6 +427,7 @@ function zeigeEinstellungen() {
         )
         .join('') +
       '</select></label>' +
+      schalter('figuren3d', '🧝 3D-Grafik für Figuren und Requisiten') +
       schalter('vibration', '📳 Vibration bei Treffern (Handy)') +
       schalter('nachladenLinks', '✋ Nachladeknopf links (Touch)') +
       '<label class="zeile"><span>👤 Name für die Bestenliste</span><input maxlength="16" data-einstellung="name" value="' +
@@ -410,20 +458,22 @@ function einstellungAendern(el) {
   klangLautstaerke();
   if (feld === 'umgebung' && daten.einstellungen.umgebung && spiel.szene) umgebungStart(spiel.szene.umgebung);
   if (feld === 'schnee') flockenAnlegen();
+  if (feld === 'figuren3d' && spiel.szene) szeneVorzeichnen(spiel.szene, spiel.rs);
   if (feld === 'effekte') sfx.klick();
 }
 
 // ---------------------------------------------------------------- Anleitung und Impressum
 
 function zeigeAnleitung() {
+  const saison = anleitungSaison || (spiel.szene && spiel.szene.saison) || 'winter';
   const zeilen = FIGUREN_REIHENFOLGE.map((typ) => {
-    const f = FIGUREN[typ];
+    const f = figurInfo(typ, saison);
     const punkte = f.zeit
       ? '+' + f.zeit + ' s'
       : (f.punkte > 0 ? '+' : f.punkte < 0 ? '−' : '') + Math.abs(f.punkte);
     return (
       '<tr><td><img alt="" src="' +
-      figurenBild(typ, 40) +
+      figurenBild(typ, 40, saison) +
       '"></td><td><b>' +
       esc(f.name) +
       '</b><small>' +
@@ -439,9 +489,12 @@ function zeigeAnleitung() {
     kopf('📖 Spielanleitung') +
       '<div class="text">' +
       '<p>Triff in <b>90 Sekunden</b> so viele Wichtel wie möglich mit deinen Schneebällen. Aber Vorsicht: Rentiere und der Weihnachtsmann kosten Punkte!</p>' +
+      '<p>Zu <b>Ostern, im Frühling, Sommer und Herbst</b> gibt es eigene Schauplätze und Figuren, und du wirfst mit Farbbällen, Blütenbällen, Wasserbomben oder Laubbällen. Die Rollen und Punkte bleiben gleich: Der Osterhase zählt wie ein Wichtel, das Lamm kostet Punkte wie ein Rentier.</p>' +
       '<h3>Steuerung</h3><div class="zwei"><div><b>🖱 Computer</b><ul><li>Linke Maustaste: Schneeball werfen</li><li>Rechte Maustaste, Leertaste oder R: nachladen</li><li>Maus an den Bildrand, Pfeiltasten, A/D oder Mausrad: Landschaft verschieben</li><li>P oder Esc: Pause</li></ul></div>' +
       '<div><b>📱 Handy und Tablet</b><ul><li>Tippen: Schneeball werfen</li><li>Schneeball-Knopf: nachladen</li><li>Finger an den linken oder rechten Rand halten: Landschaft verschieben</li><li>Am besten im Querformat spielen</li></ul></div></div>' +
-      '<h3>Figuren und Punkte</h3><table class="figuren">' +
+      '<h3>Figuren und Punkte</h3>' +
+      saisonReiter('anleitungSaison', saison) +
+      '<table class="figuren">' +
       zeilen +
       '</table>' +
       '<h3>Tipps</h3><ul>' +
@@ -494,7 +547,7 @@ function zeigePause() {
         ? '<div class="missionsziele"><b>' +
           esc(r.mission.name) +
           '</b><ul>' +
-          r.mission.ziele.map((z) => '<li>' + esc(zielText(z)) + '</li>').join('') +
+          r.mission.ziele.map((z) => '<li>' + esc(zielText(z, aktuelleSaison())) + '</li>').join('') +
           '</ul></div>'
         : '') +
       '<nav class="menue">' +
@@ -612,7 +665,7 @@ function zeigeErgebnis() {
               (st.erfuellt && !st.verletzt ? 'ok' : 'nein') +
               '">' +
               (st.erfuellt && !st.verletzt ? '✓ ' : '✗ ') +
-              esc(zielText(z)) +
+              esc(zielText(z, aktuelleSaison())) +
               '</li>'
             );
           })
@@ -741,6 +794,18 @@ function aktion(name, wert) {
         musikStart('menue');
       }
       return zeigeVorbereitung(wert);
+    case 'waehleSaison':
+      namenAusFormular();
+      vorbereitung.saison = wert;
+      if (saisonVon(vorbereitung.szene) !== wert || String(vorbereitung.szene).startsWith('zufall'))
+        vorbereitung.szene = schauplaetzeDer(wert)[0].id;
+      return zeichneVorbereitung();
+    case 'missionenSaison':
+      missionenSaison = wert;
+      return zeigeMissionen();
+    case 'anleitungSaison':
+      anleitungSaison = wert;
+      return zeigeAnleitung();
     case 'waehleSzene':
       namenAusFormular();
       vorbereitung.szene = wert;

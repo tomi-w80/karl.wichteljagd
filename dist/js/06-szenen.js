@@ -849,6 +849,7 @@ function baueSzene(id) {
       });
     return r;
   };
+  stilSetzen(saisonVon(id));
   const bau = SZENEN_BAU[id](stelle);
   // Geheimnisse aus den Requisiten ableiten
   for (const p of requisiten) {
@@ -926,6 +927,7 @@ function baueSzene(id) {
   return {
     id,
     info: schauplatz(id),
+    saison: saisonVon(id),
     ebenen: { himmel: bau.himmel, fern: bau.fern, mitte: bau.mitte, boden: bau.boden },
     requisiten,
     geheimnisse,
@@ -942,6 +944,9 @@ function baueSzene(id) {
   };
 }
 
+// Jahreszeit der geladenen Szene
+const aktuelleSaison = () => (spiel.szene && spiel.szene.saison) || 'winter';
+
 // Leinwand mit logischer Größe w × h in Auflösung rs
 function neueLeinwand(w, h, rs) {
   const c = document.createElement('canvas');
@@ -954,8 +959,13 @@ function neueLeinwand(w, h, rs) {
 
 // Ebenen und Requisiten in Auflösung rs vorzeichnen (bei Größenänderung erneut)
 function szeneVorzeichnen(szene, rs) {
-  if (szene.bilder && Math.abs(szene.rs - rs) < 0.05) return;
+  // Neu zeichnen bei anderer Auflösung oder wenn die Blender-Bilder inzwischen geladen bzw. umgeschaltet sind
+  const stand = typeof spriteStand === 'function' ? spriteStand() : 0;
+  if (szene.bilder && Math.abs(szene.rs - rs) < 0.05 && szene.spriteStand === stand) return;
+  if (szene.bilder && szene.spriteStand !== stand) for (const p of szene.requisiten) p.maske = null;
   szene.rs = rs;
+  szene.spriteStand = stand;
+  stilSetzen(szene.saison);
   const bilder = {};
   for (const art of ['himmel', 'fern', 'mitte', 'boden']) {
     const w = ebenenBreite(art);
@@ -1078,9 +1088,58 @@ function zeichneBaumLichter(ctx, g, t, an) {
     ctx.restore();
     ctx.globalCompositeOperation = 'source-over';
   }
-  // Stern
-  const st = p.baum.stern;
+  baumSpitze(ctx, p.baum.spitze || 'stern', p.baum.stern, an, t);
+  ctx.restore();
+}
+
+// Spitze des leuchtenden Baums: Stern (Winter), Osterei, Blüte, Sonne oder Kürbis
+function baumSpitze(ctx, art, st, an, t) {
   ctx.beginPath();
+  switch (art) {
+    case 'ei':
+      ell(ctx, st.x, st.y, 11, 14);
+      fuell(ctx, an ? '#ffe28a' : '#f48fb1', 2);
+      ctx.fillStyle = an ? '#ffffff' : '#ffd54f';
+      ctx.fillRect(st.x - 10, st.y - 2, 20, 4);
+      return;
+    case 'blume':
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + t * 0.4;
+        kreis(ctx, st.x + Math.cos(a) * 8, st.y + Math.sin(a) * 8, 6.5);
+        fuell(ctx, an ? '#fff3a0' : '#ff9ec4', 1.6);
+      }
+      kreis(ctx, st.x, st.y, 6);
+      fuell(ctx, '#ffd54f', 1.6);
+      return;
+    case 'sonne':
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + t * 0.5;
+        poly(ctx, [
+          st.x + Math.cos(a) * 9,
+          st.y + Math.sin(a) * 9,
+          st.x + Math.cos(a + 0.2) * 17,
+          st.y + Math.sin(a + 0.2) * 17,
+          st.x + Math.cos(a + 0.4) * 9,
+          st.y + Math.sin(a + 0.4) * 9,
+        ]);
+        fuell(ctx, an ? '#ffe066' : '#f2b33d', 1.2);
+      }
+      kreis(ctx, st.x, st.y, 10);
+      fuell(ctx, an ? '#fff3a0' : '#f2b33d', 1.8);
+      return;
+    case 'kuerbis':
+      for (let i = -1; i <= 1; i++) {
+        ell(ctx, st.x + i * 5, st.y, 7, 10);
+        fuell(ctx, an ? '#ffb347' : '#e07a18', 1.6);
+      }
+      ctx.fillStyle = an ? '#fff3a0' : '#5a2a10';
+      poly(ctx, [st.x - 6, st.y - 1, st.x - 2, st.y - 1, st.x - 4, st.y - 5]);
+      ctx.fill();
+      poly(ctx, [st.x + 2, st.y - 1, st.x + 6, st.y - 1, st.x + 4, st.y - 5]);
+      ctx.fill();
+      ctx.fillRect(st.x - 5, st.y + 3, 10, 2.5);
+      return;
+  }
   for (let i = 0; i < 10; i++) {
     const a = -Math.PI / 2 + (i / 10) * Math.PI * 2;
     const r = i % 2 ? 7 : 16;
@@ -1088,7 +1147,6 @@ function zeichneBaumLichter(ctx, g, t, an) {
   }
   ctx.closePath();
   fuell(ctx, an ? '#fff3a0' : '#d9b54a', 2);
-  ctx.restore();
 }
 
 function zeichneBonus(ctx, g, t) {
@@ -1161,6 +1219,59 @@ function zeichneBonus(ctx, g, t) {
         1.8,
       );
       break;
+    case 'schmetterling': {
+      const f = Math.abs(Math.sin(t * 6));
+      for (const sx of [-1, 1]) {
+        ell(ctx, sx * (4 + 4 * f), -3, 4 + 4 * f, 7);
+        fuell(ctx, '#ff9ec4', 1.3);
+        ell(ctx, sx * (3 + 3 * f), 5, 3 + 3 * f, 4.5);
+        fuell(ctx, '#c59bff', 1.2);
+      }
+      ell(ctx, 0, 0, 1.8, 8);
+      fuell(ctx, '#3a2a3a', 1);
+      break;
+    }
+    case 'kleeblatt':
+      ctx.rotate(Math.sin(t * 2) * 0.2);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        kreis(ctx, Math.cos(a) * 6, Math.sin(a) * 6, 6);
+        fuell(ctx, '#4caf50', 1.4);
+      }
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(3, 10, 1, 16);
+      strich(ctx, 2);
+      break;
+    case 'muschel':
+      ctx.rotate(Math.sin(t * 2) * 0.15);
+      ctx.beginPath();
+      ctx.moveTo(0, 9);
+      ctx.quadraticCurveTo(-16, 4, -10, -8);
+      ctx.quadraticCurveTo(0, -14, 10, -8);
+      ctx.quadraticCurveTo(16, 4, 0, 9);
+      fuell(ctx, '#ffc1a8', 1.6);
+      ctx.beginPath();
+      for (const a of [-0.8, -0.4, 0, 0.4, 0.8]) {
+        ctx.moveTo(0, 8);
+        ctx.lineTo(Math.sin(a) * 12, 8 - Math.cos(a) * 18);
+      }
+      strich(ctx, 1);
+      break;
+    case 'eichel':
+      ctx.rotate(Math.sin(t * 2) * 0.2);
+      ell(ctx, 0, 3, 7, 9);
+      fuell(ctx, '#c8862a', 1.6);
+      ctx.beginPath();
+      ctx.moveTo(-9, -3);
+      ctx.quadraticCurveTo(0, -13, 9, -3);
+      ctx.closePath();
+      fuell(ctx, '#7a5130', 1.6);
+      ctx.beginPath();
+      ctx.moveTo(0, -9);
+      ctx.lineTo(1, -14);
+      strich(ctx, 2);
+      break;
     case 'krone':
       poly(ctx, [-14, 8, -14, -6, -7, 1, 0, -10, 7, 1, 14, -6, 14, 8]);
       fuell(ctx, '#ffd54a', 1.6);
@@ -1176,11 +1287,59 @@ function zeichneBonus(ctx, g, t) {
   if (p < 0.5) funkelstern(ctx, g.x + 8 * g.s, g.y - 8 * g.s, 6 * Math.sin((p / 0.5) * Math.PI));
 }
 
+// Geheimes Geschenk: im Winter ein Päckchen, sonst Osternest, Vogelnest, Schatzkiste oder Pilzkorb
 function zeichneGeheimGeschenk(ctx, g, t) {
   ctx.save();
   ctx.translate(g.x, g.y + 10 * g.s);
   ctx.scale(g.s * 0.8, g.s * 0.8);
-  geschenkBox(ctx, 0, 0, 24, 20, '#ad1457', '#ffd54f');
+  const saison = aktuelleSaison();
+  if (saison === 'ostern' || saison === 'fruehling') {
+    const eier = saison === 'ostern' ? FARBBALL_FARBEN : ['#a8dcf0', '#a8dcf0', '#c8ecf8'];
+    for (let i = 0; i < 3; i++) {
+      ell(ctx, -7 + i * 7, -12 - (i % 2) * 2, 5, 6.5);
+      fuell(ctx, eier[i], 1.3);
+    }
+    ell(ctx, 0, -6, 16, 7);
+    fuell(ctx, '#a8763a', 1.8);
+    ctx.strokeStyle = '#e8c36a';
+    ctx.lineWidth = 1.2;
+    for (let i = -12; i <= 12; i += 5) {
+      ctx.beginPath();
+      ctx.moveTo(i - 3, -10);
+      ctx.lineTo(i + 3, -2);
+      ctx.stroke();
+    }
+  } else if (saison === 'sommer') {
+    rr(ctx, -14, -16, 28, 16, 2);
+    fuell(ctx, '#8a5a35', 1.6);
+    ctx.beginPath();
+    ctx.moveTo(-14, -16);
+    ctx.quadraticCurveTo(0, -28, 14, -16);
+    ctx.closePath();
+    fuell(ctx, '#a0703f', 1.6);
+    ctx.fillStyle = '#f2c14e';
+    ctx.fillRect(-2, -20, 4, 10);
+    kreis(ctx, -6, -18, 2.4);
+    fuell(ctx, '#ffd54a', 1);
+  } else if (saison === 'herbst') {
+    for (const [x, f] of [
+      [-6, '#e53935'],
+      [6, '#c8862a'],
+    ]) {
+      ctx.beginPath();
+      ctx.moveTo(x - 7, -12);
+      ctx.quadraticCurveTo(x, -22, x + 7, -12);
+      ctx.closePath();
+      fuell(ctx, f, 1.3);
+    }
+    ctx.beginPath();
+    ctx.moveTo(-14, -12);
+    ctx.lineTo(14, -12);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(-10, 0);
+    ctx.closePath();
+    fuell(ctx, '#b98544', 1.6);
+  } else geschenkBox(ctx, 0, 0, 24, 20, '#ad1457', '#ffd54f');
   ctx.restore();
   const p = (t + g.id * 1.3) % 4;
   if (p < 0.5) funkelstern(ctx, g.x - 6 * g.s, g.y - 6 * g.s, 6 * Math.sin((p / 0.5) * Math.PI));
@@ -1204,7 +1363,9 @@ function zeichneGeheimnis(ctx, g, t, zustand) {
 // Kleines Vorschaubild eines Schauplatzes (Menü)
 const vorschauCache = {};
 function szenenVorschau(id, breite = 240) {
-  if (vorschauCache[id]) return vorschauCache[id];
+  spritesLaden(saisonVon(id));
+  const k = id + ':' + spriteStand();
+  if (vorschauCache[k]) return vorschauCache[k];
   const sz = baueSzene(id);
   const hoehe = Math.round(breite * 0.5);
   const s = hoehe / H;
@@ -1232,5 +1393,9 @@ function szenenVorschau(id, breite = 240) {
     p.zeichne(ctx);
     ctx.restore();
   }
-  return (vorschauCache[id] = c.toDataURL('image/jpeg', 0.82));
+  const url = c.toDataURL('image/jpeg', 0.82);
+  // Solange die Blender-Bilder noch laden, nicht merken
+  if (typeof SPRITE_DATEN === 'undefined' || saisonBilderBereit(saisonVon(id))) vorschauCache[k] = url;
+  stilSetzen(aktuelleSaison());
+  return url;
 }

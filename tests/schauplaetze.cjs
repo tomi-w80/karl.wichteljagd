@@ -1,4 +1,4 @@
-// Schauplätze (Pflichtenheft 2 und 9): alle sechs Orte, Verstecke, versteckte Überraschungen,
+// Schauplätze (Pflichtenheft 2 und 9): alle 14 Orte (6 im Winter, je 2 in den anderen Jahreszeiten), Verstecke, versteckte Überraschungen,
 // Requisiten innerhalb der Welt und Figuren, die sich verstecken und wieder auftauchen.
 const assert = require('assert');
 const { geraet } = require('./hilfen/geraet.cjs');
@@ -97,4 +97,8 @@ assert(quer.run('spiel.touch'), 'Touch erkannt');
 quer.run("neueRunde({ modus: 'klassisch', szene: 'nordpol', stufe: 'normal' })");
 quer.laufe(10);
 
-console.log('PASS: Schauplätze – 6 Orte, Verstecke, alle Überraschungen, Kamera, Handy-Größen.');
+console.log(
+  'PASS: Schauplätze – ' +
+    run('SCHAUPLAETZE.length') +
+    ' Orte, Verstecke, alle Überraschungen, Kamera, Handy-Größen.',
+);

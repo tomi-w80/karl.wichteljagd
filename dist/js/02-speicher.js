@@ -13,6 +13,7 @@ function standardDaten() {
       schnee: 'normal', // wenig | normal | viel
       vibration: true,
       nachladenLinks: false, // Nachladeknopf auf Touchgeräten links statt rechts
+      figuren3d: true, // in Blender gerenderte Figuren statt der gezeichneten Vektorfiguren
     },
     name: '',
     letzteWahl: { szene: 'dorf', stufe: 'normal' },
@@ -27,6 +28,7 @@ function standardDaten() {
       maxKombo: 0,
       schauplaetze: {},
       missionenFertig: 0,
+      saisonMissionenFertig: 0,
     },
     erfolge: {}, // id: Datum
     missionen: {}, // id: Sterne (1–3)
